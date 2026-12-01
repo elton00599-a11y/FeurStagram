@@ -223,7 +223,7 @@ public final class Settings {
         android.util.Log.w("FeurStagram", "settings could not open", cause);
         Context target = context != null ? context : Config.getAppContext();
         if (target != null) {
-            Toast.makeText(target.getApplicationContext(), "Feurstagram settings unavailable here",
+            Toast.makeText(target.getApplicationContext(), Brand.NAME + " settings unavailable here",
                     Toast.LENGTH_LONG).show();
         }
     }
@@ -539,7 +539,7 @@ public final class Settings {
         void showOverview(boolean animate) {
             dialog.onBack = null;
             back.setVisibility(View.GONE);
-            title.setText("Feurstagram");
+            title.setText(Brand.NAME);
             subtitle.setText(hardcore
                     ? "Permanent lock is on. You can tighten blocks but not loosen them. "
                             + "Reinstall to fully unlock."
@@ -678,7 +678,7 @@ public final class Settings {
         if (pending != null) {
             LinearLayout update = addSection(context, column, "Update");
             addSectionRow(context, update, "download", "Update available",
-                    "FeurStagram " + pending + " is out",
+                    Brand.NAME + " " + pending + " is out",
                     () -> UpdateChecker.openPendingUpdate(context));
             sealGroup(context, update);
         }
@@ -717,9 +717,9 @@ public final class Settings {
                         Settings::buildDisplay));
         addSectionRow(context, app, "download", "Updates",
                 Config.isAutoUpdateEnabled() ? "Automatic check on" : "Automatic check off",
-                () -> pages.open("Updates", "Keep Feurstagram current.", Settings::buildUpdates));
+                () -> pages.open("Updates", "Keep Background Changer current.", Settings::buildUpdates));
         addSectionRow(context, app, "heart", "Support", "Help keep the project going",
-                () -> pages.open("Support", "Feurstagram is free and open source.", Settings::buildSupport));
+                () -> pages.open("Support", Brand.NAME + " is free and open source.", Settings::buildSupport));
         sealGroup(context, app);
     }
 
@@ -1077,7 +1077,7 @@ public final class Settings {
             return;
         }
         showConfirm(context, "Restart Instagram?",
-                "Feurstagram will clear the cache and restart the app to apply your changes.",
+                Brand.NAME + " will clear the cache and restart the app to apply your changes.",
                 "Restart", PRIMARY, ON_PRIMARY,
                 () -> CacheCleaner.clearAndRestart(context));
     }
@@ -1386,7 +1386,7 @@ public final class Settings {
             return "Messages become the main page, with stories on top. Home is turned off.";
         }
         if (key.equals("nav_show_home")) {
-            return "Show this icon in the navigation bar. These settings open from the Feurstagram icon at the top of your profile, or by long-pressing the first icon.";
+            return "Show this icon in the navigation bar. These settings open from the Background Changer icon at the top of your profile, or by long-pressing the first icon.";
         }
         if (key.startsWith("nav_show_")) return "Show this icon in the navigation bar.";
         return "Hide this surface in Instagram.";

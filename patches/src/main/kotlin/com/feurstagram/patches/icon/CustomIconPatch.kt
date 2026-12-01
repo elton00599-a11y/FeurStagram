@@ -14,13 +14,15 @@ private const val ICON = "feurstagram_icon"
 
 private val DENSITIES = listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")
 
-// Replaces Instagram's launcher icon with the bundled Feurstagram one: a plain
-// PNG per density for older launchers, plus an adaptive icon (black background,
-// full-bleed image foreground) for Android 8 and later.
+// Replaces Instagram's launcher icon with the bundled Background Changer one: a
+// plain PNG per density for older launchers, plus an adaptive icon (black
+// background, image foreground, monochrome layer for Android 13 themed icons)
+// for Android 8 and later. Also adds a white status bar glyph of the same shape
+// that the extension's own notifications use.
 @Suppress("unused")
 val customIconPatch = resourcePatch(
     name = "Custom icon",
-    description = "Replaces the launcher icon with the Feurstagram icon.",
+    description = "Replaces the launcher, round and themed icons with the Background Changer icon.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_INSTAGRAM)
@@ -40,6 +42,19 @@ val customIconPatch = resourcePatch(
             write("res/mipmap-$density/$ICON.png", bundled("ic_$density.png"))
         }
         write("res/drawable-nodpi/${ICON}_foreground.png", bundled("ic_foreground.png"))
+        write("res/drawable-nodpi/${ICON}_monochrome.png", bundled("ic_monochrome.png"))
+        write(
+            "res/drawable/${ICON}_notification.xml",
+            """
+            <?xml version="1.0" encoding="utf-8"?>
+            <vector xmlns:android="http://schemas.android.com/apk/res/android"
+                android:width="24dp" android:height="24dp"
+                android:viewportWidth="24" android:viewportHeight="24">
+                <path android:fillColor="#FFFFFFFF"
+                    android:pathData="M12,3a9,9 0,1 0,0.001 0z"/>
+            </vector>
+            """.trimIndent().toByteArray(),
+        )
         write(
             "res/mipmap-anydpi-v26/$ICON.xml",
             """
@@ -47,6 +62,7 @@ val customIconPatch = resourcePatch(
             <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
                 <background android:drawable="@android:color/black"/>
                 <foreground android:drawable="@drawable/${ICON}_foreground"/>
+                <monochrome android:drawable="@drawable/${ICON}_monochrome"/>
             </adaptive-icon>
             """.trimIndent().toByteArray(),
         )

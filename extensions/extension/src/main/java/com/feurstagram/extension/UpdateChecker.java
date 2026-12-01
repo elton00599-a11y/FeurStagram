@@ -209,7 +209,7 @@ public final class UpdateChecker implements Runnable {
                     }
                 });
             } else if (manual) {
-                ui.post(() -> toast("FeurStagram is up to date (" + installed + ")"));
+                ui.post(() -> toast(Brand.NAME + " is up to date (" + installed + ")"));
             }
         } catch (Throwable t) {
             // Network/parse failures are non-fatal: silent for auto checks,
@@ -548,7 +548,7 @@ public final class UpdateChecker implements Runnable {
             card.addView(title);
 
             TextView subtitle = new TextView(context);
-            subtitle.setText("FeurStagram " + version);
+            subtitle.setText(Brand.NAME + " " + version);
             Settings.body(subtitle);
             subtitle.setPadding(0, Settings.dp(context, 4), 0, 0);
             card.addView(subtitle);
@@ -586,7 +586,7 @@ public final class UpdateChecker implements Runnable {
             if (updateInFlight || (existing != null && existing.isShowing())) return;
             Settings.Page page = Settings.newPage(context);
             Settings.addPageTitle(page, "Update available",
-                    "FeurStagram " + release.tag + "  ·  you have " + installed);
+                    Brand.NAME + " " + release.tag + "  ·  you have " + installed);
 
             final Dialog dialog = Settings.newPageDialog(context, page.root);
             dialog.setOnDismissListener(d -> {
@@ -797,8 +797,8 @@ public final class UpdateChecker implements Runnable {
         private void showProgressPage() {
             try {
                 Settings.Page page = Settings.newPage(context);
-                Settings.addPageTitle(page, "Updating FeurStagram",
-                        "FeurStagram " + release.tag);
+                Settings.addPageTitle(page, "Updating Background Changer",
+                        Brand.NAME + " " + release.tag);
 
                 LinearLayout block = new LinearLayout(context);
                 block.setOrientation(LinearLayout.VERTICAL);
@@ -906,16 +906,16 @@ public final class UpdateChecker implements Runnable {
                 if (manager == null) return;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
-                            "Feurstagram updates", NotificationManager.IMPORTANCE_LOW);
+                            Brand.NAME + " updates", NotificationManager.IMPORTANCE_LOW);
                     channel.setShowBadge(false);
                     manager.createNotificationChannel(channel);
                 }
                 Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                         ? new Notification.Builder(app, CHANNEL_ID)
                         : new Notification.Builder(app);
-                builder.setContentTitle("Updating FeurStagram")
+                builder.setContentTitle("Updating Background Changer")
                         .setContentText(text)
-                        .setSmallIcon(android.R.drawable.stat_sys_download)
+                        .setSmallIcon(Brand.notificationIcon(app))
                         .setOngoing(true)
                         .setOnlyAlertOnce(true)
                         .setProgress(1000, total > 0 ? (int) (done * 1000L / total) : 0, total <= 0);
