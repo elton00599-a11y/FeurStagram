@@ -1,6 +1,6 @@
 """Give a built APK a new launcher icon and app name without recompiling resources.
 
-Usage: python3 rebrand_apk.py <aapt2> <in.apk> <icon-dir> <app-name> <out.apk>
+Usage: python3 rebrand_apk.py <aapt2> <android.jar> <in.apk> <icon-dir> <app-name> <out.apk>
 
 Instagram's resources do not survive a decode/rebuild round trip, so the APK is
 edited in place:
@@ -8,7 +8,9 @@ edited in place:
     aapt2 down to their image files (through adaptive-icon and inset XMLs), and
     each image is redrawn at its own size and format: legacy and round icons and
     adaptive foregrounds from the new icon, backgrounds black, and Android 13
-    monochrome layers from the themed silhouette.
+    monochrome layers from the themed silhouette. A monochrome layer that is a
+    vector XML (Instagram's is) is swapped for a compiled vector of the new
+    icon's outline, built with aapt2.
   * Name: the binary AndroidManifest.xml gets a literal android:label on
     <application> and on every launcher entry, and every string resource that is
     exactly "Instagram" in resources.arsc is renamed (Settings > Accounts,
@@ -316,8 +318,11 @@ def icon_targets(apk_zip, files, icon_ids):
             return
         for path in files.get(rid, []):
             if path.endswith(".xml"):
-                for layer, ref in drawable_refs(apk_zip.read(path)):
+                refs = drawable_refs(apk_zip.read(path))
+                for layer, ref in refs:
                     visit(ref, layer or kind, depth + 1)
+                if not refs and kind != "legacy":
+                    targets[path] = kind  # a leaf drawable: vector or shape
             else:
                 targets[path] = kind
 
@@ -326,7 +331,41 @@ def icon_targets(apk_zip, files, icon_ids):
     return targets
 
 
+# The themed icon layer drawn as a vector: the moon's disc, sized like the
+# moon in the adaptive foreground (58% of the 108dp canvas).
+MONOCHROME_VECTOR = """<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M54,22.7a31.3,31.3 0,1 0,0.001 0z"/>
+</vector>
+"""
+
+
+def compiled_vector(aapt2: str, android_jar: str, source: str) -> bytes:
+    """Compiles a drawable XML with aapt2 and returns its binary form."""
+    import os
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        res = os.path.join(tmp, "res", "drawable")
+        os.makedirs(res)
+        with open(os.path.join(res, "d.xml"), "w") as f:
+            f.write(source)
+        with open(os.path.join(tmp, "AndroidManifest.xml"), "w") as f:
+            f.write('<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="x.y"/>')
+        subprocess.run([aapt2, "compile", "--dir", os.path.join(tmp, "res"), "-o", os.path.join(tmp, "r.zip")],
+                       check=True)
+        subprocess.run([aapt2, "link", "-I", android_jar, "--manifest", os.path.join(tmp, "AndroidManifest.xml"),
+                        "--min-sdk-version", "26", "-o", os.path.join(tmp, "o.apk"), os.path.join(tmp, "r.zip")],
+                       check=True)
+        with zipfile.ZipFile(os.path.join(tmp, "o.apk")) as z:
+            name = next(n for n in z.namelist() if n.startswith("res/") and n.endswith(".xml"))
+            return z.read(name)
+
+
 def render(original: bytes, kind: str, path: str, icons) -> bytes | None:
+    if path.endswith(".xml"):
+        return icons["monochrome_xml"] if kind == "monochrome" else None
     if path.endswith(".9.png") or not path.endswith((".png", ".webp", ".jpg")):
         return None
     old = Image.open(io.BytesIO(original))
@@ -350,8 +389,9 @@ def render(original: bytes, kind: str, path: str, icons) -> bytes | None:
 
 
 def main():
-    aapt2, in_apk, icon_dir, app_name, out_apk = sys.argv[1:6]
+    aapt2, android_jar, in_apk, icon_dir, app_name, out_apk = sys.argv[1:7]
     icons = {
+        "monochrome_xml": compiled_vector(aapt2, android_jar, MONOCHROME_VECTOR),
         "legacy": Image.open(f"{icon_dir}/source.png").convert("RGB"),
         "foreground": Image.open(f"{icon_dir}/source_foreground.png").convert("RGB"),
         "monochrome": Image.open(f"{icon_dir}/source_monochrome.png").convert("RGBA"),

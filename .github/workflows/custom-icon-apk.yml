@@ -4,6 +4,12 @@ name: Build Background Changer APK
 # in the icon from .github/icon/ (launcher, round, adaptive and themed layers),
 # renames the app to "Background Changer", signs it and publishes it as a
 # release of this repository, ready to download on a phone.
+#
+# Two APKs are published:
+#   background-changer-clone.apk  own package name: installs next to Instagram,
+#                                 and launcher themes that swap icons by package
+#                                 name (MIUI/HyperOS, One UI, EMUI...) leave it alone
+#   background-changer.apk        replaces Instagram (package com.instagram.android)
 on:
   workflow_dispatch:
 
@@ -27,23 +33,24 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           gh release download "$TAG" --repo jean-voila/FeurStagram --pattern '*.apk' --dir official
           ls -la official
-          # A release can ship several APKs (e.g. a clone build): prefer one
-          # without "clone" in its name, else the largest.
-          APK=$(ls -S official/*.apk | grep -vi clone | head -1)
-          [ -n "$APK" ] || APK=$(ls -S official/*.apk | head -1)
-          echo "Using $APK"
-          cp "$APK" official.apk
+          MAIN=$(ls -S official/*.apk | grep -vi clone | head -1)
+          CLONE=$(ls -S official/*.apk | grep -i clone | head -1)
+          [ -n "$MAIN" ] && cp "$MAIN" official.apk && echo "Main: $MAIN"
+          [ -n "$CLONE" ] && cp "$CLONE" official-clone.apk && echo "Clone: $CLONE"
+          [ -f official.apk ] || [ -f official-clone.apk ] || { echo "::error::No APK in $TAG"; exit 1; }
 
       - name: Swap the icon and the app name
         run: |
           pip install --quiet pillow
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          JAR=$(ls -d "$ANDROID_HOME"/platforms/android-*/android.jar | sort -V | tail -1)
           echo "BT=$BT" >> "$GITHUB_ENV"
-          python3 .github/rebrand_apk.py "$BT/aapt2" official.apk .github/icon "$APP_NAME" unsigned.apk
+          [ -f official.apk ] && python3 .github/rebrand_apk.py "$BT/aapt2" "$JAR" official.apk .github/icon "$APP_NAME" unsigned.apk
+          [ -f official-clone.apk ] && python3 .github/rebrand_apk.py "$BT/aapt2" "$JAR" official-clone.apk .github/icon "$APP_NAME" unsigned-clone.apk
+          true
 
       - name: Align and sign
         run: |
-          "$BT/zipalign" -f -p 4 unsigned.apk aligned.apk
           if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
             echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.jks
             PASS="${{ secrets.KEYSTORE_PASSWORD }}"
@@ -52,20 +59,28 @@ jobs:
             keytool -genkeypair -keystore release.jks -storepass "$PASS" -keypass "$PASS" \
               -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Background Changer"
           fi
-          "$BT/apksigner" sign --ks release.jks --ks-pass "pass:$PASS" --out background-changer.apk aligned.apk
-          "$BT/apksigner" verify background-changer.apk
+          for pair in "unsigned.apk:background-changer.apk" "unsigned-clone.apk:background-changer-clone.apk"; do
+            IN=${pair%%:*}; OUT=${pair##*:}
+            [ -f "$IN" ] || continue
+            "$BT/zipalign" -f -p 4 "$IN" aligned.apk
+            "$BT/apksigner" sign --ks release.jks --ks-pass "pass:$PASS" --out "$OUT" aligned.apk
+            "$BT/apksigner" verify "$OUT"
+          done
 
       - name: Check the name and icon
         run: |
-          "$BT/aapt2" dump badging background-changer.apk | tee badging.txt | grep -E "^package:|application:|launchable-activity:"
-          # Every label Android can show must be the new name, in every language.
-          if grep -E "^(application-label[^:]*|launchable-activity:.*label)" badging.txt | grep -v "$APP_NAME"; then
-            echo "::error::A label is not \"$APP_NAME\""; exit 1
-          fi
+          for APK in background-changer*.apk; do
+            echo "== $APK"
+            "$BT/aapt2" dump badging "$APK" | tee badging.txt | grep -E "^package:|application:|launchable-activity:"
+            # Every label Android can show must be the new name, in every language.
+            if grep -E "^(application-label[^:]*|launchable-activity:.*label)" badging.txt | grep -v "$APP_NAME"; then
+              echo "::error::A label in $APK is not \"$APP_NAME\""; exit 1
+            fi
+          done
 
       - name: Publish release
         run: |
-          gh release create "background-changer-${TAG}-${GITHUB_RUN_NUMBER}" background-changer.apk \
+          gh release create "background-changer-${TAG}-${GITHUB_RUN_NUMBER}" background-changer*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --title "$APP_NAME ${TAG}" \
-            --notes "Upstream ${TAG} with the $APP_NAME icon and name."
+            --notes "Upstream ${TAG} with the $APP_NAME icon and name. Install background-changer-clone.apk: it keeps its own icon on every launcher and installs next to Instagram."
