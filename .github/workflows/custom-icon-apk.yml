@@ -1,0 +1,65 @@
+name: Build APK with custom icon
+
+# Run from the Actions tab: takes the latest official Feurstagram release,
+# swaps in the icon from .github/icon, signs it and publishes it as a release
+# of this repository, ready to download on a phone.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APKTOOL_VERSION: 2.11.1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download the latest official release
+        run: |
+          TAG=$(gh release view --repo jean-voila/FeurStagram --json tagName --jq .tagName)
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          gh release download "$TAG" --repo jean-voila/FeurStagram --pattern '*.apk' --dir official
+          mv official/*.apk official.apk
+          ls -la official.apk
+
+      - name: Download apktool
+        run: |
+          curl -fsSL -o apktool.jar \
+            "https://github.com/iBotPeaches/Apktool/releases/download/v${APKTOOL_VERSION}/apktool_${APKTOOL_VERSION}.jar"
+
+      - name: Decode, change icon, rebuild
+        run: |
+          java -jar apktool.jar d -s -f official.apk -o decoded
+          python3 .github/set_icon.py decoded .github/icon
+          java -jar apktool.jar b decoded -o unsigned.apk
+
+      - name: Align and sign
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -f -p 4 unsigned.apk aligned.apk
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.jks
+            PASS="${{ secrets.KEYSTORE_PASSWORD }}"
+          else
+            PASS=feurstagram
+            keytool -genkeypair -keystore release.jks -storepass "$PASS" -keypass "$PASS" \
+              -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Feurstagram"
+          fi
+          "$BT/apksigner" sign --ks release.jks --ks-pass "pass:$PASS" --out feurstagram-custom-icon.apk aligned.apk
+          "$BT/apksigner" verify feurstagram-custom-icon.apk
+
+      - name: Publish release
+        run: |
+          gh release create "custom-icon-${TAG}-${GITHUB_RUN_NUMBER}" feurstagram-custom-icon.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Feurstagram ${TAG} (custom icon)" \
+            --notes "Official ${TAG} with the custom launcher icon."
