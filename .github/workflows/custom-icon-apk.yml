@@ -28,8 +28,13 @@ jobs:
           TAG=$(gh release view --repo jean-voila/FeurStagram --json tagName --jq .tagName)
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           gh release download "$TAG" --repo jean-voila/FeurStagram --pattern '*.apk' --dir official
-          mv official/*.apk official.apk
-          ls -la official.apk
+          ls -la official
+          # A release can ship several APKs (e.g. a clone build): prefer one
+          # without "clone" in its name, else the largest.
+          APK=$(ls -S official/*.apk | grep -vi clone | head -1)
+          [ -n "$APK" ] || APK=$(ls -S official/*.apk | head -1)
+          echo "Using $APK"
+          cp "$APK" official.apk
 
       - name: Download apktool
         run: |
