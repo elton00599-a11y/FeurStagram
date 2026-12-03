@@ -113,6 +113,8 @@ public final class Settings {
     public static void installHomeTabWatcher(ViewGroup tabBar) {
         if (tabBar == null) return;
         Activities.track(tabBar.getContext());
+        // First, so the PIN screen covers the app before anything else shows.
+        PinLock.install(tabBar.getContext());
         Grayscale.install(tabBar.getContext());
         Hiders.installCommentButtonHider();
         TimerPill.install(tabBar.getContext());
@@ -122,9 +124,10 @@ public final class Settings {
         Context activity = getActivityContext(tabBar);
         // The follow card comes first after a fresh install, then the card
         // presenting Quoicouview mode; "What's new" waits until both are dismissed.
-        FollowPrompt.maybeShow(activity, () ->
-                QuoicouviewIntro.maybeShow(activity, () -> UpdateChecker.checkWhatsNew(activity)));
-        UpdateChecker.check(activity);
+        // Both wait for the real PIN, so nothing shows over the PIN screen or the decoy.
+        PinLock.whenUnlocked(() -> FollowPrompt.maybeShow(activity, () ->
+                QuoicouviewIntro.maybeShow(activity, () -> UpdateChecker.checkWhatsNew(activity))));
+        PinLock.whenUnlocked(() -> UpdateChecker.check(activity));
     }
 
     /**

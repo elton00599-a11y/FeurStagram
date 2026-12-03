@@ -2,8 +2,10 @@ name: Build Background Changer APK
 
 # Run from the Actions tab: takes the latest official upstream release, swaps
 # in the icon from .github/icon/ (launcher, round, adaptive and themed layers),
-# renames the app to "Background Changer", signs it and publishes it as a
-# release of this repository, ready to download on a phone.
+# renames the app to "Background Changer", puts this repository's extension in
+# (PIN screen: 1414 opens the app, 0000 a decoy forum; renamed in-app screens),
+# signs it and publishes it as a release of this repository, ready to download
+# on a phone.
 #
 # Two APKs are published:
 #   background-changer-clone.apk  own package name: installs next to Instagram,
@@ -49,6 +51,14 @@ jobs:
           [ -f official-clone.apk ] && python3 .github/rebrand_apk.py "$BT/aapt2" "$JAR" official-clone.apk .github/icon "$APP_NAME" unsigned-clone.apk
           true
 
+      - name: Add the PIN lock and the renamed in-app screens
+        run: |
+          JAR=$(ls -d "$ANDROID_HOME"/platforms/android-*/android.jar | sort -V | tail -1)
+          for APK in unsigned.apk unsigned-clone.apk; do
+            [ -f "$APK" ] || continue
+            .github/extension/swap_extension.sh "$APK" "$BT" "$JAR" "work-${APK%.apk}"
+          done
+
       - name: Align and sign
         run: |
           if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
@@ -83,4 +93,4 @@ jobs:
           gh release create "background-changer-${TAG}-${GITHUB_RUN_NUMBER}" background-changer*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --title "$APP_NAME ${TAG}" \
-            --notes "Upstream ${TAG} with the $APP_NAME icon and name. Install background-changer-clone.apk: it keeps its own icon on every launcher and installs next to Instagram."
+            --notes "Upstream ${TAG} with the $APP_NAME icon, name and PIN screen. Install background-changer-clone.apk: it keeps its own icon on every launcher and installs next to Instagram."
