@@ -14,7 +14,7 @@ class ImageHeuristicsTest {
 
     @Test fun blackImageIsRejectedAsTooDark() {
         val r = result(IntArray(w * h) { gray(5) })
-        assertTrue(r is ImageHeuristics.Result.Rejected && r.reason.contains("dark"))
+        assertTrue(r is ImageHeuristics.Result.Rejected && r.reason.contains("karanlık"))
     }
 
     @Test fun blankWhitePageIsRejected() {

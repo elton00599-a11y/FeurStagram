@@ -23,7 +23,6 @@ import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.AlertDialog
@@ -64,7 +63,6 @@ import com.studylock.app.data.db.TaskStatus
 import com.studylock.app.ui.common.LocalImage
 import com.studylock.app.ui.common.containerFactory
 import com.studylock.app.ui.common.openFile
-import com.studylock.app.ui.proof.VoiceRecorderDialog
 import com.studylock.app.ui.theme.LockedRed
 import com.studylock.app.ui.theme.UnlockedGreen
 import java.text.DateFormat
@@ -79,17 +77,10 @@ fun TaskDetailScreen(taskId: Long, onBack: () -> Unit, onTakePhoto: () -> Unit) 
     )
     val item by vm.task.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var showRecorder by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let(vm::submitDocument)
-    }
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) onTakePhoto()
-    }
-    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) showRecorder = true
     }
     fun withPermission(permission: String, launcher: () -> Unit, request: (String) -> Unit) {
         if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) launcher()
@@ -133,7 +124,7 @@ fun TaskDetailScreen(taskId: Long, onBack: () -> Unit, onTakePhoto: () -> Unit) 
             when (t.task.status) {
                 TaskStatus.COMPLETED -> t.acceptedProof?.let { ProofCard(it) }
                 TaskStatus.VERIFYING -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(24.dp)); Spacer(Modifier.width(12.dp)); Text("Checking your proof…")
+                    CircularProgressIndicator(Modifier.size(24.dp)); Spacer(Modifier.width(12.dp)); Text("Kontrol ediliyor...")
                 }
                 TaskStatus.PENDING, TaskStatus.REJECTED -> {
                     t.task.statusMessage?.let {
@@ -142,22 +133,16 @@ fun TaskDetailScreen(taskId: Long, onBack: () -> Unit, onTakePhoto: () -> Unit) 
                         }
                     }
                     Text(
-                        "Show that this task is finished. The apps unlock once every task has accepted proof.",
+                        "Görevi bitirdiğinizi gösteren bir fotoğraf çekin. Gemini fotoğrafı kontrol eder; " +
+                            "tüm görevler kabul edilince uygulamaların kilidi açılır.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Button(
                         onClick = { withPermission(Manifest.permission.CAMERA, onTakePhoto) { cameraPermission.launch(it) } },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Icon(Icons.Filled.CameraAlt, null); Text("  Take a photo of my work") }
-                    OutlinedButton(onClick = { pdfPicker.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Filled.PictureAsPdf, null); Text("  Upload completed PDF")
-                    }
-                    OutlinedButton(
-                        onClick = { withPermission(Manifest.permission.RECORD_AUDIO, { showRecorder = true }) { micPermission.launch(it) } },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Icon(Icons.Filled.Mic, null); Text("  Record a voice note") }
+                    ) { Icon(Icons.Filled.CameraAlt, null); Text("  Fotoğraf çek") }
                     t.latestProof?.takeIf { it.verdict == ProofVerdict.REJECTED }?.let {
-                        Text("Last attempt", style = MaterialTheme.typography.labelLarge)
+                        Text("Son deneme", style = MaterialTheme.typography.labelLarge)
                         ProofCard(it)
                     }
                 }
@@ -165,13 +150,6 @@ fun TaskDetailScreen(taskId: Long, onBack: () -> Unit, onTakePhoto: () -> Unit) 
         }
     }
 
-    if (showRecorder) {
-        VoiceRecorderDialog(
-            newFile = { vm.fileStore.newProofFile("m4a") },
-            onDismiss = { showRecorder = false },
-            onRecorded = { file -> showRecorder = false; vm.submitVoiceNote(file) },
-        )
-    }
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
@@ -215,8 +193,8 @@ private fun ProofCard(proof: ProofEntity) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Verified, null, tint = if (accepted) UnlockedGreen else LockedRed)
                 Spacer(Modifier.width(8.dp))
-                Text(if (accepted) "Accepted" else "Rejected", style = MaterialTheme.typography.titleSmall)
-                if (proof.aiVerified) { Spacer(Modifier.width(8.dp)); AssistChip(onClick = {}, label = { Text("AI verified") }) }
+                Text(if (accepted) "Kabul edildi" else "Reddedildi", style = MaterialTheme.typography.titleSmall)
+                if (proof.aiVerified) { Spacer(Modifier.width(8.dp)); AssistChip(onClick = {}, label = { Text("Gemini onayladı") }) }
             }
             Text(proof.verificationNote, style = MaterialTheme.typography.bodySmall)
             when (proof.type) {
@@ -231,10 +209,10 @@ private fun ProofCard(proof: ProofEntity) {
 @Composable
 fun StatusChip(status: TaskStatus) {
     val (label, color) = when (status) {
-        TaskStatus.PENDING -> "Needs proof" to MaterialTheme.colorScheme.tertiary
-        TaskStatus.VERIFYING -> "Checking…" to MaterialTheme.colorScheme.secondary
-        TaskStatus.REJECTED -> "Rejected" to LockedRed
-        TaskStatus.COMPLETED -> "Completed" to UnlockedGreen
+        TaskStatus.PENDING -> "Kanıt bekliyor" to MaterialTheme.colorScheme.tertiary
+        TaskStatus.VERIFYING -> "Kontrol ediliyor..." to MaterialTheme.colorScheme.secondary
+        TaskStatus.REJECTED -> "Reddedildi" to LockedRed
+        TaskStatus.COMPLETED -> "Tamamlandı" to UnlockedGreen
     }
     AssistChip(onClick = {}, label = { Text(label, color = color) })
 }

@@ -1,24 +1,15 @@
 package com.studylock.app.verification
 
-/** Optional AI check: does this image show completed homework for this task? */
+/** AI check: does this photo prove the task was really done? */
 interface HomeworkVisionChecker {
-    val isAvailable: Boolean
-    suspend fun check(jpeg: ByteArray, taskTitle: String, taskDescription: String): VisionResult
+    /** [taskText] is the task as the user wrote it; [jpeg] is already downscaled. */
+    suspend fun check(jpeg: ByteArray, taskText: String): VisionResult
 }
 
 sealed interface VisionResult {
-    data class Verdict(
-        val showsCompletedWork: Boolean,
-        val confidence: Double,
-        val reason: String,
-    ) : VisionResult
+    /** The model answered. [approved] is true only for the exact answer "EVET". */
+    data class Answered(val approved: Boolean, val rawAnswer: String) : VisionResult
 
-    /** The check could not run (offline, server error, refusal). Not a judgement on the proof. */
-    data class Unavailable(val reason: String) : VisionResult
-}
-
-object DisabledVisionChecker : HomeworkVisionChecker {
-    override val isAvailable = false
-    override suspend fun check(jpeg: ByteArray, taskTitle: String, taskDescription: String) =
-        VisionResult.Unavailable("AI check is not configured")
+    /** The check could not run. The lock stays on and [reason] is shown to the user. */
+    data class Failed(val reason: String) : VisionResult
 }

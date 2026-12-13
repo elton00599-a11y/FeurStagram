@@ -58,11 +58,11 @@ object ImageHeuristics {
 
     fun evaluate(stats: Stats): Result = when {
         stats.meanLuma < MIN_MEAN_LUMA ->
-            Result.Rejected("The photo is too dark. Turn on a light and try again.")
+            Result.Rejected("Fotoğraf çok karanlık. Işığı açıp tekrar çekin.")
         stats.lumaStdDev < MIN_STD_DEV ->
-            Result.Rejected("The photo looks blank. Point the camera at your finished work.")
+            Result.Rejected("Fotoğraf boş görünüyor. Kamerayı bitmiş ödevinize tutun.")
         stats.edgeDensity < MIN_EDGE_DENSITY ->
-            Result.Rejected("No writing could be seen. Take a sharp, close photo of the completed page.")
+            Result.Rejected("Fotoğrafta yazı görünmüyor. Bitmiş sayfanın net ve yakın bir fotoğrafını çekin.")
         else -> Result.Plausible
     }
 }

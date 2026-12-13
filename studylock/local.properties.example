@@ -1,8 +1,5 @@
 # Copy to local.properties (never commit it).
 sdk.dir=/path/to/Android/sdk
 
-# Optional: AI proof check. Leave empty to verify proofs on-device only.
-# For production, point ANTHROPIC_BASE_URL at your own backend proxy and leave
-# the key empty in the app: a key compiled into an APK can be extracted.
-anthropic.apiKey=
-anthropic.baseUrl=
+# The Gemini API key is NOT configured here: it is entered in the app (Setup screen)
+# and stored encrypted on the phone, so it never ends up in the APK or in git.

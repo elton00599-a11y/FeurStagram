@@ -51,7 +51,7 @@ interface TaskDao {
     @Query("UPDATE tasks SET status = :status, statusMessage = :message, completedAt = :completedAt WHERE id = :id")
     suspend fun updateStatus(id: Long, status: TaskStatus, message: String?, completedAt: Long?)
 
-    @Query("UPDATE tasks SET status = 'PENDING', statusMessage = 'Verification was interrupted. Please submit your proof again.' WHERE status = 'VERIFYING'")
+    @Query("UPDATE tasks SET status = 'PENDING', statusMessage = 'Kontrol yarıda kaldı. Lütfen fotoğrafı tekrar gönderin.' WHERE status = 'VERIFYING'")
     suspend fun resetInterruptedVerifications()
 
     @Query("SELECT COUNT(*) FROM proofs WHERE taskId = :taskId AND verdict = 'ACCEPTED'")

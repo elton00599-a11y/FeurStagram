@@ -10,8 +10,8 @@ ticked off: it is completed only when you submit proof, and the apps unlock auto
 | Language / UI | Kotlin 2.3, Jetpack Compose (Material 3), Navigation Compose |
 | Storage | Room (SQLite), app-private files for references and proofs |
 | Blocking | `AccessibilityService` (primary), `UsageStatsManager` foreground service (fallback) |
-| Proof capture | CameraX (live photo only), Storage Access Framework (PDF), `MediaRecorder` (voice) |
-| Verification | On-device image, PDF and audio checks, plus an optional Claude vision check (Anthropic Java SDK) |
+| Proof capture | CameraX (live photo only) |
+| Verification | Google Gemini API, free tier (`gemini-3.5-flash-lite`): only an exact "EVET" answer unlocks |
 | Min / target SDK | 26 (Android 8.0) / 36 |
 
 ---
@@ -134,34 +134,28 @@ cp local.properties.example local.properties   # set sdk.dir (Android Studio doe
 Release: `./gradlew assembleRelease` builds a minified (R8) APK. Sign it with your own keystore
 (`signingConfigs` in `app/build.gradle.kts`, or *Build ▸ Generate Signed Bundle* in Android Studio).
 
-### AI verification (optional)
+### Photo verification (Gemini, free tier)
 
-Without configuration, proofs go through on-device checks only:
-* **Photos** are rejected if too dark, blank, or showing no writing (edge-density test).
-* **PDFs** must open with `PdfRenderer` and have pages, and the first page must not be blank.
-* **Voice notes** must be playable and at least 10 s long.
+Proof is a photo taken with the in-app camera. PDF and voice-note proofs were removed. Each photo:
 
-To also have Claude check that a photo, or page 1 of a PDF, actually shows completed homework
-that matches the task, add one of these to `local.properties`:
+1. is pre-checked on the phone. Black or blank pictures are rejected without using free quota. This check can only reject, never accept.
+2. is downscaled to at most **1024 px** on its longest side and sent to **`gemini-3.5-flash-lite`**
+   (`verification/GeminiProtocol.kt`). The question is
+   *"Bu fotoğraf, şu görevin gerçekten yapıldığını kanıtlıyor mu: <GÖREV>? Sadece EVET ya da HAYIR yaz."*
+   `<GÖREV>` is the task's title, plus its description when it has one. A strict system instruction makes
+   unrelated photos, blank pages or screens, screenshots, photos of a screen, internet or stock images,
+   answer keys and unclear photos get HAYIR.
+3. unlocks **only** if the answer is exactly `EVET`. Any other answer marks the task *Rejected*.
+4. **fails closed.** No internet, an API error, an exhausted free quota (HTTP 429), a bad key or no answer
+   within **30 s** leaves the task pending and the apps locked, with the reason shown on the task.
 
-```properties
-# Recommended for production: your own backend forwards POST /v1/messages to Anthropic
-# and holds the API key server-side.
-anthropic.baseUrl=https://studylock-api.example.com
+While the check runs, the task shows **"Kontrol ediliyor..."**.
 
-# Development only: a key compiled into the APK can be extracted from it.
-anthropic.apiKey=sk-ant-...
-```
+**API key:** get a free key at aistudio.google.com (*Get API key → Create API key*, no billing) and paste it in
+StudyLock ▸ ⚙ Setup ▸ *Gemini API anahtarı*. It is stored only on the phone, encrypted with an AES key held in
+the Android Keystore (`data/repo/ApiKeyStore.kt`). It is never in the code, the APK or git.
 
-`ClaudeVisionChecker` uses the official Anthropic Java SDK with model `claude-opus-5-5`, effort
-`low` (it's a yes/no judgement) and a JSON schema (structured outputs) for
-`{shows_completed_homework, confidence, reason}`. It also enables **server-side refusal fallbacks**
-(`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`). If the model declines, the server
-retries on a fallback model. If your proxy doesn't forward beta headers, remove those two lines in
-`ClaudeVisionChecker`. A proof passes when the answer is yes with confidence ≥ 0.6.
-
-When the AI service is unreachable, *Setup ▸ Require AI check* decides what happens. Off (the
-default) accepts the proof on the on-device checks alone. On keeps the task pending until the check can run.
+On the free tier, Google may use submitted content to improve its products, so keep personal information out of proof photos.
 
 ---
 
@@ -177,8 +171,7 @@ default) accepts the proof on the on-device checks alone. On keeps the task pend
 | `RECEIVE_BOOT_COMPLETED` | Restore the lock after reboot | Install-time |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Keep the monitor alive under Doze | System dialog |
 | `CAMERA` | Live proof photos | Runtime dialog |
-| `RECORD_AUDIO` | Voice-note proof | Runtime dialog |
-| `INTERNET` | Optional AI check | Install-time |
+| `INTERNET` | Gemini photo check | Install-time |
 | `<queries>` LAUNCHER/HOME intents | Android 11+ package visibility, to list installed apps for the picker | Manifest |
 
 The in-app **Setup** screen (gear icon) shows the status of each item and opens the matching
@@ -224,15 +217,17 @@ for blocking to work. The home screen warns you until one of them is set up.
    ```bash
    adb logcat -s BlockEnforcer BlockerMonitor ClaudeVisionChecker
    ```
-7. **Rejected proof:** open the task ▸ *Take a photo* ▸ photograph a blank wall. It should come back as *Rejected*
-   with a reason, and YouTube stays locked.
-8. **Accepted proof:** photograph a page with handwriting (or upload a PDF, or record 10 s or more of voice).
-   The task turns *Completed*, the card turns green, the notification disappears and YouTube opens normally.
-9. **Fallback path:** turn the accessibility service off, keep usage access and overlay on, add a new task,
+7. **Rejected proof:** add your Gemini key in Setup. Open the task ▸ *Fotoğraf çek* ▸ photograph a wall or a random
+   object. You'll see "Kontrol ediliyor...", then *Reddedildi*, and YouTube stays locked.
+8. **Accepted proof:** photograph the finished page for that task. You should get *Tamamlandı*, the card turns green,
+   the notification disappears and YouTube opens normally.
+9. **Fail closed:** turn on airplane mode and submit a photo. The task stays pending with "İnternet bağlantısı yok"
+   and nothing unlocks.
+10. **Fallback path:** turn the accessibility service off, keep usage access and overlay on, add a new task,
    and open YouTube. The monitor service redirects it within about 0.6 s.
-10. **Persistence:** with a pending task, reboot (`adb reboot`). After unlocking the phone, blocked apps
+11. **Persistence:** with a pending task, reboot (`adb reboot`). After unlocking the phone, blocked apps
     are still blocked and the notification comes back.
-11. **Process death:** `adb shell am kill com.studylock.app` while locked, then open a blocked app. It is
+12. **Process death:** `adb shell am kill com.studylock.app` while locked, then open a blocked app. It is
     still blocked, because the accessibility service restarts the process and uses the cached lock state.
 
 ### OEM notes
@@ -248,7 +243,7 @@ switch accessibility services off after the app is force-stopped, so check Setup
   can turn off the accessibility service or uninstall the app. For a parent-managed setup, pair it
   with Android's Family Link, or extend it with a `DeviceAdminReceiver` and a parent PIN that guards
   Setup, the block list and uninstall.
-* The AI check is a deterrent, not proof of learning. It confirms that an image looks like completed
-  work for the task. It does not grade the work.
+* The Gemini check is a deterrent, not proof of learning. A photo of old finished homework, or of a
+  friend's notebook, can still pass. It checks that the work looks done and matches the task. It does not grade it.
 * Picture-in-picture windows (e.g. YouTube PiP started before the lock) don't fire a window-state
   event until they are expanded.

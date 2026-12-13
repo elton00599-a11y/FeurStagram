@@ -1,6 +1,5 @@
 package com.studylock.app.verification
 
-import android.net.Uri
 import android.util.Log
 import com.studylock.app.data.db.ProofEntity
 import com.studylock.app.data.db.ProofType
@@ -29,23 +28,6 @@ class ProofSubmitter(
         scope.launch { process(taskId, type, file, mimeType) }
     }
 
-    fun submitDocument(taskId: Long, uri: Uri) {
-        scope.launch {
-            tasks.markVerifying(taskId)
-            val imported = try {
-                files.import(uri, files.proofsDir)
-            } catch (e: Exception) {
-                tasks.markVerificationFailed(taskId, "Couldn't read that file: ${e.message}")
-                return@launch
-            }
-            if (imported.mimeType != "application/pdf") {
-                files.delete(imported.file.path)
-                tasks.markVerificationFailed(taskId, "Please choose a PDF document.")
-                return@launch
-            }
-            process(taskId, ProofType.DOCUMENT, imported.file, imported.mimeType)
-        }
-    }
 
     private suspend fun process(taskId: Long, type: ProofType, file: File, mimeType: String) {
         tasks.markVerifying(taskId)
@@ -71,7 +53,7 @@ class ProofSubmitter(
             }
         } catch (e: Exception) {
             Log.e("ProofSubmitter", "Verification crashed", e)
-            tasks.markVerificationFailed(taskId, "Something went wrong while checking your proof. Please try again.")
+            tasks.markVerificationFailed(taskId, "Kanıt kontrol edilirken bir hata oluştu. Lütfen tekrar deneyin.")
         }
     }
 }

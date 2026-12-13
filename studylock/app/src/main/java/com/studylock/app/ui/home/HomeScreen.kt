@@ -48,6 +48,7 @@ import com.studylock.app.blocking.LockSnapshot
 import com.studylock.app.data.db.TaskStatus
 import com.studylock.app.data.db.TaskWithDetails
 import com.studylock.app.ui.common.containerFactory
+import com.studylock.app.ui.common.rememberContainer
 import com.studylock.app.ui.task.StatusChip
 import com.studylock.app.ui.theme.LockedRed
 import com.studylock.app.ui.theme.UnlockedGreen
@@ -67,6 +68,7 @@ fun HomeScreen(
     val tasks by vm.tasksList.collectAsStateWithLifecycle()
     val lock by vm.lock.collectAsStateWithLifecycle()
     val ready by vm.blockingReady.collectAsStateWithLifecycle()
+    val hasKey by rememberContainer().apiKeyStore.hasKey.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) { vm.refreshPermissions(); onPauseOrDispose { } }
 
     Scaffold(
@@ -99,6 +101,15 @@ fun HomeScreen(
         ) {
             item { LockStatusCard(lock, list) }
             if (!ready) item { SetupWarning(onOpenSetup) }
+            if (!hasKey) {
+                item {
+                    InfoCard(
+                        "Gemini API anahtarı eksik",
+                        "Kanıt fotoğrafları Gemini ile kontrol edilir. Anahtarı Ayarlar'a ekleyene kadar kilit açılamaz.",
+                        "Anahtarı ekle", onOpenSetup,
+                    )
+                }
+            }
             if (lock.blockedPackages.isEmpty()) {
                 item {
                     InfoCard("No apps selected", "Choose which apps to block while homework is pending.", "Choose apps", onOpenApps)

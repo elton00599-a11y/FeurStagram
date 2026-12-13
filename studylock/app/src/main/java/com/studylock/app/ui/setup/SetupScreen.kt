@@ -28,18 +28,24 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.studylock.app.data.repo.ApiKeyStore
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.studylock.app.blocking.AppBlockerAccessibilityService
@@ -52,7 +58,6 @@ import com.studylock.app.ui.theme.UnlockedGreen
 fun SetupScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val container = rememberContainer()
-    val settings by container.settingsRepository.settings.collectAsStateWithLifecycle()
     // Bumped on resume so every status below is re-read after returning from system Settings.
     var tick by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
@@ -99,19 +104,8 @@ fun SetupScreen(onBack: () -> Unit) {
             ) { context.launch(PermissionChecker.batteryOptimizationIntent(context)) }
 
             HorizontalDivider()
-            Text("Proof checking", style = MaterialTheme.typography.titleMedium)
-            val aiAvailable = container.visionChecker.isAvailable
-            SwitchRow(
-                "AI photo check",
-                if (aiAvailable) "Photos and PDFs are checked by Claude to confirm they show finished homework."
-                else "Not configured in this build. Proofs are checked on-device only (see README).",
-                checked = aiAvailable && settings.aiCheckEnabled, enabled = aiAvailable,
-            ) { v -> container.settingsRepository.update { it.copy(aiCheckEnabled = v) } }
-            SwitchRow(
-                "Require AI check",
-                "When offline, keep tasks pending instead of accepting on-device checks alone.",
-                checked = settings.requireAiWhenUnavailable, enabled = aiAvailable && settings.aiCheckEnabled,
-            ) { v -> container.settingsRepository.update { it.copy(requireAiWhenUnavailable = v) } }
+            Text("Fotoğraf kontrolü (Gemini)", style = MaterialTheme.typography.titleMedium)
+            GeminiKeyCard(container.apiKeyStore)
         }
     }
 }
@@ -139,12 +133,45 @@ private fun PermissionRow(title: String, body: String, granted: Boolean, onGrant
 }
 
 @Composable
-private fun SwitchRow(title: String, body: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(body, style = MaterialTheme.typography.bodySmall)
+private fun GeminiKeyCard(store: ApiKeyStore) {
+    val hasKey by store.hasKey.collectAsStateWithLifecycle()
+    var input by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (hasKey && !editing) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.CheckCircle, null, tint = UnlockedGreen)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Gemini API anahtarı kayıtlı (…${store.hint().orEmpty()})", Modifier.weight(1f))
+                }
+                Text(
+                    "Anahtar telefonda şifreli olarak saklanır. Kanıt fotoğrafları yalnızca Gemini EVET derse kabul edilir.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(onClick = { editing = true }) { Text("Anahtarı değiştir") }
+            } else {
+                Text(
+                    "aistudio.google.com → Get API key → Create API key. Oluşan anahtarı kopyalayıp buraya yapıştırın. " +
+                        "Anahtar olmadan fotoğraflar kontrol edilemez ve kilit açılmaz.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedTextField(
+                    value = input, onValueChange = { input = it.trim() },
+                    label = { Text("Gemini API anahtarı") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { store.save(input); input = ""; editing = false },
+                        enabled = input.length >= 20,
+                    ) { Text("Kaydet") }
+                    if (hasKey) OutlinedButton(onClick = { input = ""; editing = false }) { Text("Vazgeç") }
+                }
+            }
         }
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }
