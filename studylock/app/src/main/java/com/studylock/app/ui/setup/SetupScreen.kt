@@ -76,8 +76,8 @@ fun SetupScreen(onBack: () -> Unit) {
         ) {
             Text("Blocking", style = MaterialTheme.typography.titleMedium)
             PermissionRow(
-                "1. Accessibility service (recommended)",
-                "Detects instantly when a blocked app opens and sends you back to StudyLock.",
+                "1. Erişilebilirlik hizmeti (zorunlu)",
+                "Engelli bir uygulama açılınca anında algılar. StudyLock kapatılsa bile sistem bu hizmeti yeniden başlatır.",
                 AppBlockerAccessibilityService.isEnabled(context),
             ) { context.launch(PermissionChecker.accessibilitySettingsIntent()) }
             PermissionRow(

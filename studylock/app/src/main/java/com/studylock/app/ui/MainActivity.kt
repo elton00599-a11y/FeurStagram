@@ -1,6 +1,11 @@
 package com.studylock.app.ui
 
+import android.app.ActivityManager
 import android.os.Bundle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -33,6 +38,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val lockState = (application as StudyLockApp).container.lockState
+        lifecycleScope.launch {
+            lockState.snapshot.map { it.isLocked }.distinctUntilChanged().collect(::syncRecentsVisibility)
+        }
         setContent {
             StudyLockTheme {
                 val nav = rememberNavController()
@@ -67,6 +76,16 @@ class MainActivity : ComponentActivity() {
                     composable(Routes.SETUP) { SetupScreen(onBack = { nav.popBackStack() }) }
                 }
             }
+        }
+    }
+
+    /**
+     * While apps are locked, StudyLock is hidden from Recents, so it can't be swiped away there
+     * (swiping kills the process and was a way around the lock). It is still opened from the launcher.
+     */
+    private fun syncRecentsVisibility(locked: Boolean) {
+        getSystemService(ActivityManager::class.java).appTasks.forEach { task ->
+            runCatching { task.setExcludeFromRecents(locked) }
         }
     }
 

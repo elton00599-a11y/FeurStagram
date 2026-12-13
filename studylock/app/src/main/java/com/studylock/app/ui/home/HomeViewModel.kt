@@ -3,9 +3,9 @@ package com.studylock.app.ui.home
 import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.studylock.app.blocking.AppBlockerAccessibilityService
 import com.studylock.app.blocking.LockSnapshot
 import com.studylock.app.blocking.LockStateHolder
-import com.studylock.app.blocking.PermissionChecker
 import com.studylock.app.data.db.TaskWithDetails
 import com.studylock.app.data.repo.TaskRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +31,9 @@ class HomeViewModel(
 
     /** Re-read on every resume: the user may have just toggled a permission in Settings. */
     fun refreshPermissions() {
-        _blockingReady.value = PermissionChecker.isBlockingOperational(app)
+        // The accessibility service is the only detector the system restarts by itself after
+        // StudyLock's process is killed, so it is required, not optional.
+        _blockingReady.value = AppBlockerAccessibilityService.isEnabled(app)
     }
 
     fun finishSession() {

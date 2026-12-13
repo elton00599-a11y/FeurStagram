@@ -170,8 +170,8 @@ private fun SetupWarning(onOpenSetup: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Warning, null)
             Spacer(Modifier.width(12.dp))
-            Text("Blocking isn't active yet. Grant the required permissions.", Modifier.weight(1f))
-            Button(onClick = onOpenSetup) { Text("Fix") }
+            Text("Erişilebilirlik hizmeti kapalı. Açık olmazsa kilit atlatılabilir.", Modifier.weight(1f))
+            Button(onClick = onOpenSetup) { Text("Aç") }
         }
     }
 }

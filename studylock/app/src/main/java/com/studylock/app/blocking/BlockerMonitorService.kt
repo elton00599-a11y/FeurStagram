@@ -4,8 +4,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.usage.UsageEvents
-import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -35,8 +33,6 @@ class BlockerMonitorService : LifecycleService() {
 
     private val container by lazy { (application as StudyLockApp).container }
     private var pollJob: Job? = null
-    private var lastForeground: String? = null
-    private var lastQueryEnd = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
@@ -67,32 +63,28 @@ class BlockerMonitorService : LifecycleService() {
                 }
             }
         }
-        val usm = getSystemService(UsageStatsManager::class.java)
-        lastQueryEnd = System.currentTimeMillis() - 5_000
+        val detector = ForegroundAppDetector(this)
         while (lifecycleScope.isActive) {
             val snap = container.lockState.snapshot.value
             // The accessibility service is faster and exact; poll only when it is unavailable.
             if (snap.isLocked && !AppBlockerAccessibilityService.isEnabled(this) &&
                 PermissionChecker.hasUsageAccess(this)
             ) {
-                val pkg = currentForegroundPackage(usm)
+                val pkg = detector.currentForeground()
                 if (BlockingPolicy.shouldBlock(pkg, snap, packageName)) BlockEnforcer.enforce(this, pkg!!)
             }
             delay(POLL_INTERVAL_MS)
         }
     }
 
-    /** Replays usage events since the last poll to track which app is in front. */
-    private fun currentForegroundPackage(usm: UsageStatsManager): String? {
-        val now = System.currentTimeMillis()
-        val events = usm.queryEvents(lastQueryEnd, now)
-        lastQueryEnd = now
-        val e = UsageEvents.Event()
-        while (events.hasNextEvent()) {
-            events.getNextEvent(e)
-            if (e.eventType == UsageEvents.Event.ACTIVITY_RESUMED) lastForeground = e.packageName
-        }
-        return lastForeground
+    /**
+     * StudyLock was swiped out of Recents. The service is declared stopWithTask="false", but some
+     * phones kill the process anyway, so ask for an immediate restart while we're still alive
+     * (we are a foreground service at this moment, so the start is allowed).
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (container.lockState.snapshot.value.isLocked) start(applicationContext)
     }
 
     private fun buildNotification(remaining: Int): Notification {

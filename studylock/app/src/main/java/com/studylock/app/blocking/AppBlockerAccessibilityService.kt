@@ -29,6 +29,21 @@ class AppBlockerAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * Called when the system (re)binds the service, including after StudyLock's process was killed.
+     * Window events that happened while we were dead are lost, so check what is in front right now.
+     */
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        val container = (application as StudyLockApp).container
+        container.blockingController.ensureState()
+        val current = ForegroundAppDetector.snapshot(this)
+        if (BlockingPolicy.shouldBlock(current, lockState.snapshot.value, packageName)) {
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            BlockEnforcer.enforce(this, current!!)
+        }
+    }
+
     override fun onInterrupt() = Unit
 
     companion object {
