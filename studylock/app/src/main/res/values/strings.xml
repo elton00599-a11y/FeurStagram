@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">StudyLock</string>
+    <string name="accessibility_service_label">StudyLock app blocker</string>
+    <string name="accessibility_service_description">StudyLock watches which app is opened so it can send you back to your homework when you open an app you chose to block. It does not read screen content, text or passwords.</string>
+    <string name="monitor_channel_name">Study lock</string>
+    <string name="monitor_channel_description">Shown while your distracting apps are locked.</string>
+</resources>
