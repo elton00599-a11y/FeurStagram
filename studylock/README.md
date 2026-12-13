@@ -22,7 +22,7 @@ ticked off: it is completed only when you submit proof, and the apps unlock auto
  Add task ──► task PENDING ──► LockStateHolder: outstanding > 0 ──► apps LOCKED
                     │                                                  │
    submit proof ────┤                                                  ▼
-   (photo/PDF/voice)│                          user opens Instagram ─► AccessibilityService
+   (camera photo)   │                          user opens Instagram ─► AccessibilityService
                     ▼                                                  sees TYPE_WINDOW_STATE_CHANGED
                VERIFYING                                               ─► HOME + BlockedActivity
                     │  on-device checks (+ optional AI)                   ("3 tasks still need proof")
@@ -104,11 +104,12 @@ studylock/
         │       │   └── PermissionChecker.kt     # status + Settings intents for every permission
         │       ├── verification/
         │       │   ├── ProofSubmitter.kt        # runs checks in app scope, writes results
-        │       │   ├── ProofVerifier.kt         # per-type rules (photo / PDF / voice)
+        │       │   ├── ProofVerifier.kt         # photo only; accepts only on exact EVET
         │       │   ├── ImageHeuristics.kt       # darkness / blankness / "is there writing" (unit-tested)
         │       │   ├── MediaInspector.kt        # bitmap decode + EXIF, PdfRenderer, audio duration
         │       │   ├── HomeworkVisionChecker.kt # AI check interface
-        │       │   └── ClaudeVisionChecker.kt   # Claude implementation (structured JSON output)
+        │       │   ├── GeminiProtocol.kt        # model, prompt, request/response (unit-tested)
+        │       │   └── GeminiVisionChecker.kt   # HTTP call, 30 s timeout, fail closed
         │       └── ui/
         │           ├── MainActivity.kt          # NavHost
         │           ├── BlockedActivity.kt       # "Instagram is locked" interstitial
@@ -215,7 +216,7 @@ for blocking to work. The home screen warns you until one of them is set up.
    *"YouTube is locked"*. Pressing Back goes to the home screen. *Go to my tasks* opens StudyLock.
    Follow along in the log:
    ```bash
-   adb logcat -s BlockEnforcer BlockerMonitor ClaudeVisionChecker
+   adb logcat -s BlockEnforcer BlockerMonitor GeminiVisionChecker
    ```
 7. **Rejected proof:** add your Gemini key in Setup. Open the task ▸ *Fotoğraf çek* ▸ photograph a wall or a random
    object. You'll see "Kontrol ediliyor...", then *Reddedildi*, and YouTube stays locked.
