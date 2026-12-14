@@ -61,7 +61,7 @@ class GeminiProtocolTest {
     }
 
     @Test fun requestContainsSpecQuestionAndTask() {
-        val req = JSONObject(GeminiProtocol.buildRequest("QUJD", "Matematik s.42"))
+        val req = JSONObject(GeminiProtocol.buildRequest("QUJD", "Matematik s.42", ImageSource.CAMERA))
         val parts = req.getJSONArray("contents").getJSONObject(0).getJSONArray("parts")
         assertEquals("image/jpeg", parts.getJSONObject(0).getJSONObject("inline_data").getString("mime_type"))
         assertEquals(
@@ -69,5 +69,15 @@ class GeminiProtocolTest {
             parts.getJSONObject(1).getString("text"),
         )
         assertTrue(req.getJSONObject("systemInstruction").toString().contains("HAYIR"))
+    }
+
+    @Test fun galleryRulesAllowOnlineScreenshotsCameraRulesDont() {
+        val gallery = GeminiProtocol.systemInstruction(ImageSource.GALLERY)
+        val camera = GeminiProtocol.systemInstruction(ImageSource.CAMERA)
+        assertTrue(gallery.contains("ekran görüntüsü"))
+        assertTrue(gallery.contains("galerisinden"))
+        assertFalse(camera.contains("galerisinden"))
+        assertTrue(camera.endsWith("Başka hiçbir şey yazma."))
+        assertTrue(gallery.endsWith("Başka hiçbir şey yazma."))
     }
 }

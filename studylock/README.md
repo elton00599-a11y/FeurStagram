@@ -10,7 +10,8 @@ ticked off: it is completed only when you submit proof, and the apps unlock auto
 | Language / UI | Kotlin 2.3, Jetpack Compose (Material 3), Navigation Compose |
 | Storage | Room (SQLite), app-private files for references and proofs |
 | Blocking | `AccessibilityService` (primary), `UsageStatsManager` foreground service (fallback) |
-| Proof capture | CameraX (live photo only) |
+| Proof capture | CameraX (live photo) or a gallery image (e.g. a screenshot of online work) |
+| Widget | Jetpack Glance home-screen widget: tasks left, progress, lock status |
 | Verification | Google Gemini API, free tier (`gemini-3.5-flash-lite`): only an exact "EVET" answer unlocks |
 | Min / target SDK | 26 (Android 8.0) / 36 |
 
@@ -137,9 +138,20 @@ Release: `./gradlew assembleRelease` builds a minified (R8) APK. Sign it with yo
 
 ### Photo verification (Gemini, free tier)
 
-Proof is a photo taken with the in-app camera. PDF and voice-note proofs were removed. Each photo:
+Proof is a photo taken with the in-app camera, or an image picked from the gallery, which is meant for
+screenshots of finished online homework. PDF and voice-note proofs were removed.
 
-1. is pre-checked on the phone. Black or blank pictures are rejected without using free quota. This check can only reject, never accept.
+A **gallery image** must have been created after the task was added (a 30-minute grace period is allowed).
+Its date comes from MediaStore `DATE_TAKEN`, then EXIF, then the file's modification date. If no date is
+found, or the date is older, the image is rejected. Gemini is told the image came from the gallery and gets
+rules that accept a screenshot only when it shows the student's own completed online work for the task
+(submitted/completed status, filled-in answers, a score). Empty forms, unrelated apps, games, answer keys
+and internet images get HAYIR.
+
+Each image:
+
+1. is pre-checked on the phone. Black (camera photos only, since dark-mode screenshots are fine) or blank
+   pictures are rejected without using free quota. This check can only reject, never accept.
 2. is downscaled to at most **1024 px** on its longest side and sent to **`gemini-3.5-flash-lite`**
    (`verification/GeminiProtocol.kt`). The question is
    *"Bu fotoğraf, şu görevin gerçekten yapıldığını kanıtlıyor mu: <GÖREV>? Sadece EVET ya da HAYIR yaz."*
@@ -157,6 +169,13 @@ StudyLock ▸ ⚙ Setup ▸ *Gemini API anahtarı*. It is stored only on the pho
 the Android Keystore (`data/repo/ApiKeyStore.kt`). It is never in the code, the APK or git.
 
 On the free tier, Google may use submitted content to improve its products, so keep personal information out of proof photos.
+
+### Home-screen widget
+
+`widget/TasksWidget.kt` (Jetpack Glance) shows a gradient card with the number of tasks left, a progress
+bar, a 🔒/🔓 lock pill and the next tasks. It is resizable: small shows the count, medium adds 2 tasks,
+large adds 5. It turns mint green when everything is done, and tapping it opens StudyLock. It updates
+whenever tasks or the lock change. To add it: long-press the home screen ▸ *Widgets* ▸ *StudyLock*.
 
 ---
 

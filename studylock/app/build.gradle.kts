@@ -84,6 +84,8 @@ dependencies {
     implementation(libs.androidx.camera.view)
 
     implementation(libs.androidx.exifinterface)
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.glance.material3)
     implementation(libs.kotlinx.coroutines.android)
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)

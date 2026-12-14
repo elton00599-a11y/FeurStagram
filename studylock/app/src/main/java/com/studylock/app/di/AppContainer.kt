@@ -17,6 +17,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.glance.appwidget.updateAll
+import com.studylock.app.widget.TasksWidget
+import com.studylock.app.widget.WidgetState
 
 /** Manual dependency injection: one instance of each long-lived object for the whole process. */
 class AppContainer(context: Context) {
@@ -40,5 +47,14 @@ class AppContainer(context: Context) {
 
     fun start() {
         appScope.launch { taskRepository.recoverInterruptedVerifications() }
+        // Keep the home-screen widget in sync with tasks and lock state while the process is alive.
+        appScope.launch {
+            combine(taskRepository.observeActiveTasks(), lockState.snapshot, WidgetState::from)
+                .distinctUntilChanged()
+                .collectLatest {
+                    delay(300) // coalesce bursts (e.g. VERIFYING → COMPLETED)
+                    runCatching { TasksWidget().updateAll(appContext) }
+                }
+        }
     }
 }

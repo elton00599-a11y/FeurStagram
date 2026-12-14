@@ -56,13 +56,14 @@ object ImageHeuristics {
         return Stats(mean, std, edges.toDouble() / samples)
     }
 
-    fun evaluate(stats: Stats): Result = when {
-        stats.meanLuma < MIN_MEAN_LUMA ->
+    /** [allowDark]: screenshots in dark mode are legitimately dark, so only camera photos fail on darkness. */
+    fun evaluate(stats: Stats, allowDark: Boolean = false): Result = when {
+        !allowDark && stats.meanLuma < MIN_MEAN_LUMA ->
             Result.Rejected("Fotoğraf çok karanlık. Işığı açıp tekrar çekin.")
         stats.lumaStdDev < MIN_STD_DEV ->
-            Result.Rejected("Fotoğraf boş görünüyor. Kamerayı bitmiş ödevinize tutun.")
+            Result.Rejected("Görsel boş görünüyor. Bitmiş ödevinizi gösteren bir görsel gönderin.")
         stats.edgeDensity < MIN_EDGE_DENSITY ->
-            Result.Rejected("Fotoğrafta yazı görünmüyor. Bitmiş sayfanın net ve yakın bir fotoğrafını çekin.")
+            Result.Rejected("Görselde yazı görünmüyor. Bitmiş ödevinizin net bir görselini gönderin.")
         else -> Result.Plausible
     }
 }

@@ -1,9 +1,12 @@
 package com.studylock.app.verification
 
-/** AI check: does this photo prove the task was really done? */
+/** Where the proof image came from; the AI applies different rules to each. */
+enum class ImageSource { CAMERA, GALLERY }
+
+/** AI check: does this image prove the task was really done? */
 interface HomeworkVisionChecker {
     /** [taskText] is the task as the user wrote it; [jpeg] is already downscaled. */
-    suspend fun check(jpeg: ByteArray, taskText: String): VisionResult
+    suspend fun check(jpeg: ByteArray, taskText: String, source: ImageSource): VisionResult
 }
 
 sealed interface VisionResult {

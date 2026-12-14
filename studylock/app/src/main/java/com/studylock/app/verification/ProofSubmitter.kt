@@ -1,5 +1,6 @@
 package com.studylock.app.verification
 
+import android.net.Uri
 import android.util.Log
 import com.studylock.app.data.db.ProofEntity
 import com.studylock.app.data.db.ProofType
@@ -29,7 +30,27 @@ class ProofSubmitter(
     }
 
 
-    private suspend fun process(taskId: Long, type: ProofType, file: File, mimeType: String) {
+    /** A picture chosen from the gallery: copied into private storage, its date read, then verified. */
+    fun submitGalleryImage(taskId: Long, uri: Uri) {
+        scope.launch {
+            tasks.markVerifying(taskId)
+            val imported = try {
+                files.import(uri, files.proofsDir)
+            } catch (e: Exception) {
+                tasks.markVerificationFailed(taskId, "Görsel okunamadı: ${e.message}")
+                return@launch
+            }
+            if (!imported.mimeType.startsWith("image/")) {
+                files.delete(imported.file.path)
+                tasks.markVerificationFailed(taskId, "Lütfen bir resim seçin.")
+                return@launch
+            }
+            val takenAt = files.imageCreatedAt(uri, imported.file)
+            process(taskId, ProofType.GALLERY_IMAGE, imported.file, imported.mimeType, takenAt)
+        }
+    }
+
+    private suspend fun process(taskId: Long, type: ProofType, file: File, mimeType: String, imageTakenAt: Long? = null) {
         tasks.markVerifying(taskId)
         try {
             val task = tasks.getTask(taskId)
@@ -38,7 +59,7 @@ class ProofSubmitter(
                 files.delete(file.path)
                 return
             }
-            when (val outcome = verifier.verify(task, type, file)) {
+            when (val outcome = verifier.verify(task, type, file, imageTakenAt)) {
                 is VerificationOutcome.Decided -> tasks.recordProof(
                     ProofEntity(
                         taskId = taskId, type = type, filePath = file.path, mimeType = mimeType,

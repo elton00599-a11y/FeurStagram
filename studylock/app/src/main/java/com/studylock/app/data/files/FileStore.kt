@@ -3,7 +3,9 @@ package com.studylock.app.data.files
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.provider.MediaStore
 import android.provider.OpenableColumns
+import androidx.exifinterface.media.ExifInterface
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +54,29 @@ class FileStore(private val context: Context) {
             }
             ImportedFile(target, name, mime)
         }
+
+    /**
+     * When an image was taken or created (epoch ms), or null if nothing trustworthy is known.
+     * Tries MediaStore's DATE_TAKEN (also set for screenshots), then the EXIF capture time,
+     * then the file's modification date as reported by the provider.
+     */
+    suspend fun imageCreatedAt(uri: Uri, copy: File): Long? = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        fun column(name: String): Long? = runCatching {
+            resolver.query(uri, arrayOf(name), null, null, null)?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
+            }
+        }.getOrNull()?.takeIf { it > 0 }
+
+        column(MediaStore.MediaColumns.DATE_TAKEN)
+            ?: exifTime(copy)
+            ?: column(MediaStore.MediaColumns.DATE_MODIFIED)?.let { it * 1000 } // seconds
+    }
+
+    private fun exifTime(file: File): Long? = runCatching {
+        val exif = ExifInterface(file.path)
+        exif.dateTimeOriginal ?: exif.dateTimeDigitized ?: exif.dateTime
+    }.getOrNull()?.takeIf { it > 0 }
 
     fun newProofFile(extension: String): File = File(proofsDir, "${UUID.randomUUID()}.$extension")
 

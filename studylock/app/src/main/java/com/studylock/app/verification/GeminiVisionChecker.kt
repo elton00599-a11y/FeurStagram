@@ -20,10 +20,10 @@ import java.net.UnknownHostException
  */
 class GeminiVisionChecker(private val keyStore: ApiKeyStore) : HomeworkVisionChecker {
 
-    override suspend fun check(jpeg: ByteArray, taskText: String): VisionResult {
+    override suspend fun check(jpeg: ByteArray, taskText: String, source: ImageSource): VisionResult {
         val key = keyStore.get()
             ?: return VisionResult.Failed("Gemini API anahtarı girilmemiş. Ayarlar'dan anahtarınızı ekleyin.")
-        val body = GeminiProtocol.buildRequest(Base64.encodeToString(jpeg, Base64.NO_WRAP), taskText)
+        val body = GeminiProtocol.buildRequest(Base64.encodeToString(jpeg, Base64.NO_WRAP), taskText, source)
         return withTimeoutOrNull(TIMEOUT_MS) {
             var result = post(key, body)
             // One retry for a momentary "busy" answer, still inside the 30 s budget.

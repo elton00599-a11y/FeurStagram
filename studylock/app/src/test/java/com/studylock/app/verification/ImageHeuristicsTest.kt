@@ -41,4 +41,20 @@ class ImageHeuristicsTest {
         }
         assertTrue(result(px) == ImageHeuristics.Result.Plausible)
     }
+
+    @Test fun darkModeScreenshotIsAllowedForGallery() {
+        val rnd = Random(9)
+        // Dark background with light text strokes (dark-mode app screenshot).
+        val px = IntArray(w * h) { gray(18) }
+        for (line in 10 until h - 10 step 12) {
+            var x = 8
+            while (x < w - 8) {
+                val len = 2 + rnd.nextInt(6)
+                for (dx in 0 until len) for (dy in 0 until 3) px[(line + dy) * w + x + dx] = gray(200)
+                x += len + 2 + rnd.nextInt(4)
+            }
+        }
+        val stats = ImageHeuristics.analyze(px, w, h)
+        assertTrue(ImageHeuristics.evaluate(stats, allowDark = true) == ImageHeuristics.Result.Plausible)
+    }
 }

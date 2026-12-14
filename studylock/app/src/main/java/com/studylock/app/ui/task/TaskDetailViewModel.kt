@@ -1,5 +1,6 @@
 package com.studylock.app.ui.task
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.studylock.app.data.db.TaskWithDetails
@@ -22,6 +23,8 @@ class TaskDetailViewModel(
         tasks.observeTask(taskId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun canDelete(t: TaskWithDetails) = tasks.canDelete(t.task)
+
+    fun submitGalleryImage(uri: Uri) = submitter.submitGalleryImage(taskId, uri)
 
     fun delete(onDeleted: () -> Unit) {
         viewModelScope.launch { if (tasks.deleteTask(taskId)) onDeleted() }

@@ -3,6 +3,7 @@ package com.studylock.app.ui.task
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -79,6 +81,9 @@ fun TaskDetailScreen(taskId: Long, onBack: () -> Unit, onTakePhoto: () -> Unit) 
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
 
+    val galleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let(vm::submitGalleryImage)
+    }
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) onTakePhoto()
     }
@@ -133,14 +138,24 @@ fun TaskDetailScreen(taskId: Long, onBack: () -> Unit, onTakePhoto: () -> Unit) 
                         }
                     }
                     Text(
-                        "Görevi bitirdiğinizi gösteren bir fotoğraf çekin. Gemini fotoğrafı kontrol eder; " +
-                            "tüm görevler kabul edilince uygulamaların kilidi açılır.",
+                        "Görevi bitirdiğinizi gösteren bir fotoğraf çekin ya da galeriden bir ekran görüntüsü seçin " +
+                            "(çevrimiçi ödevler için). Gemini görseli kontrol eder; tüm görevler kabul edilince kilit açılır.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Button(
                         onClick = { withPermission(Manifest.permission.CAMERA, onTakePhoto) { cameraPermission.launch(it) } },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Icon(Icons.Filled.CameraAlt, null); Text("  Fotoğraf çek") }
+                    OutlinedButton(
+                        onClick = {
+                            galleryPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Icon(Icons.Filled.PhotoLibrary, null); Text("  Galeriden seç") }
+                    Text(
+                        "Galeriden seçilen görsel, görev eklendikten sonra oluşturulmuş olmalı.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     t.latestProof?.takeIf { it.verdict == ProofVerdict.REJECTED }?.let {
                         Text("Son deneme", style = MaterialTheme.typography.labelLarge)
                         ProofCard(it)
@@ -198,7 +213,7 @@ private fun ProofCard(proof: ProofEntity) {
             }
             Text(proof.verificationNote, style = MaterialTheme.typography.bodySmall)
             when (proof.type) {
-                ProofType.PHOTO -> LocalImage(proof.filePath, Modifier.fillMaxWidth().heightIn(max = 320.dp))
+                ProofType.PHOTO, ProofType.GALLERY_IMAGE -> LocalImage(proof.filePath, Modifier.fillMaxWidth().heightIn(max = 320.dp))
                 ProofType.DOCUMENT -> OutlinedButton(onClick = { openFile(context, proof.filePath, proof.mimeType) }) { Text("Open PDF") }
                 ProofType.VOICE_NOTE -> OutlinedButton(onClick = { openFile(context, proof.filePath, proof.mimeType) }) { Text("Play recording") }
             }

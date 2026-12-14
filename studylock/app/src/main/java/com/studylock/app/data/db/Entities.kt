@@ -22,7 +22,8 @@ enum class TaskStatus {
     COMPLETED,
 }
 
-enum class ProofType { PHOTO, DOCUMENT, VOICE_NOTE }
+/** PHOTO = in-app camera, GALLERY_IMAGE = picked from the gallery (e.g. a screenshot of online work). */
+enum class ProofType { PHOTO, DOCUMENT, VOICE_NOTE, GALLERY_IMAGE }
 
 enum class ProofVerdict { ACCEPTED, REJECTED }
 
