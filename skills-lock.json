@@ -1,0 +1,107 @@
+{
+  "skills": {
+    "3d-character": {
+      "computedHash": "62cb61d5a51acb3c74d9c045301d2cab3dca4c457e41d1a80e18cc0160d3daf5",
+      "installMode": "copy",
+      "source": "./.favstash-studio/skills-source",
+      "sourceType": "local"
+    },
+    "adaptive-glass": {
+      "computedHash": "50261f3fb91394571ff49ff90c26820a68b6df7325f1fd62f330d174d8173e6f",
+      "installMode": "copy",
+      "source": "./.favstash-studio/skills-source",
+      "sourceType": "local"
+    },
+    "animated-explainer": {
+      "computedHash": "4e9f6c743b4ea5abdfdeba8a1aad3c4ae5c289aa89dff2bbd190a2519747533a",
+      "installMode": "copy",
+      "source": "./.favstash-studio/skills-source",
+      "sourceType": "local"
+    },
+    "blender-director": {
+      "computedHash": "7bbb901cf8c67e5f1581a709fdec67498016ffca9c8904be1fd366796f85726f",
+      "installMode": "copy",
+      "source": "./.favstash-studio/skills-source",
+      "sourceType": "local"
+    },
+    "breakout-card": {
+      "computedHash": "f3c20645709e038cb3d52533dacce24b1ed7b37d0e9433fdfcab447cd3717f2a",
+      "installMode": "copy",
+      "source": "./.favstash-studio/skills-source",
+      "sourceType": "local"
+    },
+    "capture-style": {
+      "computedHash": "f297079cd8a3f93e3fa5804a49b64a57a25183a15b3bce32451f1fb1711e9af9",
+      "installMode": "copy",
+      "source": "./.favstash-studio/skills-source",
+      "sourceType": "local"
+    },
+    "cartoon-character": {
+      "computedHash": "223e913109ba13dd43dfe592e33073b1c75a72d93f4a056464126aff13aea5c9",
+      "installMode": "copy",
+      "source": "./.favstash-studio/skills-source",
+      "sourceType": "local"
+    },
+    "clip-stream": {
+      "computedHash": "b3fe69db77465baf3f9b7494d217e31ae3d186aff6b7ff209448f7840fbc9b92",
+      "installMode": "copy",
+      "source": "./.favstash-studio/skills-source",
+      "sourceType": "local"
+    },
+    "edit-video": {
+      "computedHash": "713a94478f9e618a76906ad5ed0f84bfb77e70e459415e66dd96ac9331940dcd",
+      "installMode": "copy",
+      "source": "./.favstash-studio/skills-source",
+      "sourceType": "local"
+    },
+    "film-styles": {
+      "computedHash": "b8855c0114d89a39823a614ccf8c2e3982c2e5cd1e2b035779046e661ab1ab78",
+      "installMode": "copy",
+      "source": "./.favstash-studio/skills-source",
+      "sourceType": "local"
+    },
+    "find-ideas": {
+      "computedHash": "fd8fec43365aa893e52752f410c8f74c240ad66569ff8fcb1664925756ba7fa5",
+      "installMode": "copy",
+      "source": "./.favstash-studio/skills-source",
+      "sourceType": "local"
+    },
+    "motion-effects": {
+      "computedHash": "35e1be2510fb71b0bc7043c9397ff0aa4094086d6435f8daa8af4bf4eb5a56bd",
+      "installMode": "copy",
+      "source": "./.favstash-studio/skills-source",
+      "sourceType": "local"
+    },
+    "paper-grid": {
+      "computedHash": "761892ac6fde99a296293fc272456805d8430b4a8011d09632b7afbadb95c535",
+      "installMode": "copy",
+      "source": "./.favstash-studio/skills-source",
+      "sourceType": "local"
+    },
+    "product-motion-ads": {
+      "computedHash": "f4960360e5a9689d23759fc9531ade32155c135c221bcd62b57c4f4c2b56b677",
+      "installMode": "copy",
+      "source": "./.favstash-studio/skills-source",
+      "sourceType": "local"
+    },
+    "publish-and-analyze": {
+      "computedHash": "9d4e4001d2addf0ad7c639b5fd2f05d964dfe1e71f900c00d35f18035919ba88",
+      "installMode": "copy",
+      "source": "./.favstash-studio/skills-source",
+      "sourceType": "local"
+    },
+    "text-over-footage": {
+      "computedHash": "b190a5f28a12a34dbbbec2e99941ef95e37ff5ff34333ca8e044606d26e8ea6e",
+      "installMode": "copy",
+      "source": "./.favstash-studio/skills-source",
+      "sourceType": "local"
+    },
+    "write-script": {
+      "computedHash": "3d0bf6b3d1b98acc1ff8a729fc0c026a0b0263517de4e991c1377b0bf5094e87",
+      "installMode": "copy",
+      "source": "./.favstash-studio/skills-source",
+      "sourceType": "local"
+    }
+  },
+  "version": 2
+}
