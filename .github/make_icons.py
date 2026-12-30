@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW_DIR = ROOT / ".github" / "icon"
 PATCH_DIR = ROOT / "patches" / "src" / "main" / "resources" / "feurstagram" / "icon"
-FONT = ROOT / "design" / "fonts" / "Inter-Black.otf"
+FONT = ROOT / "design" / "fonts" / "GoogleSansFlex.ttf"
 
 NAME = "Just a Game"
 LEGACY = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
@@ -76,6 +76,7 @@ def glyph(size, color):
 def name(size, color):
     """The app's name, as large as fits in size."""
     font = ImageFont.truetype(str(FONT), 200)
+    font.set_variation_by_axes([900 if axis["name"] == b"Weight" else axis["default"] for axis in font.get_variation_axes()])
     left, top, right, bottom = font.getbbox(NAME)
     alpha = Image.new("L", (right - left, bottom - top), 0)
     ImageDraw.Draw(alpha).text((-left, -top), NAME, fill=255, font=font)

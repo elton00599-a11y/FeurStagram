@@ -122,10 +122,10 @@ public final class Settings {
         ProfileSettingsButton.install(tabBar);
         Hiders.installAll(tabBar);
         Context activity = getActivityContext(tabBar);
-        // The follow card comes first after a fresh install, then the card
+        // The page announcing the new official account comes first, then the card
         // presenting Quoicouview mode; "What's new" waits until both are dismissed.
         // Both wait for the real PIN, so nothing shows over the PIN screen or the decoy.
-        PinLock.whenUnlocked(() -> FollowPrompt.maybeShow(activity, () ->
+        PinLock.whenUnlocked(() -> NewAccountPage.maybeShow(activity, () ->
                 QuoicouviewIntro.maybeShow(activity, () -> UpdateChecker.checkWhatsNew(activity))));
         PinLock.whenUnlocked(() -> UpdateChecker.check(activity));
     }
@@ -861,6 +861,11 @@ public final class Settings {
         Button coffee = makeButton(context, "☕  Buy me a coffee", SURFACE_CONTAINER_HIGH, ON_SURFACE, true);
         coffee.setOnClickListener(v -> openUrl(context, "https://buymeacoffee.com/jean_voila"));
         column.addView(coffee, stackedButtonParams(context, 10));
+
+        Button star = makeButton(context, "Star " + Brand.NAME + " on GitHub", 0, ON_SURFACE, false);
+        star.setBackground(outlined(context, OUTLINE_VARIANT));
+        star.setOnClickListener(v -> openUrl(context, "https://github.com/jean-voila/FeurStagram"));
+        column.addView(star, stackedButtonParams(context, 10));
     }
 
     private static String displaySummary() {
@@ -1448,19 +1453,39 @@ public final class Settings {
 
     // --- Type, shape and control helpers --------------------------------------
 
-    /** The page headline: large, tight-tracked, medium weight. */
+    /** Path inside the APK's assets, written by the settings font patch. */
+    private static final String TITLE_FONT = "feurstagram/title.ttf";
+    private static Typeface sTitleTypeface;
+
+    /**
+     * Google Sans Flex, the brand typeface, for titles: a static instance (weight
+     * 600, fully rounded) bundled in the APK's assets. The system's medium sans
+     * if the asset cannot be read.
+     */
+    static Typeface titleTypeface(Context context) {
+        if (sTitleTypeface == null) {
+            try {
+                sTitleTypeface = Typeface.createFromAsset(context.getAssets(), TITLE_FONT);
+            } catch (Throwable t) {
+                sTitleTypeface = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+            }
+        }
+        return sTitleTypeface;
+    }
+
+    /** The page headline: large, tight-tracked, in the brand typeface. */
     public static void headline(TextView view) {
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f);
         view.setTextColor(ON_SURFACE);
-        view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        view.setTypeface(titleTypeface(view.getContext()));
         view.setLetterSpacing(-0.02f);
     }
 
-    /** A card or dialog title. */
+    /** A card or dialog title, in the brand typeface. */
     public static void titleLarge(TextView view) {
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f);
         view.setTextColor(ON_SURFACE);
-        view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        view.setTypeface(titleTypeface(view.getContext()));
         view.setLetterSpacing(-0.01f);
     }
 
