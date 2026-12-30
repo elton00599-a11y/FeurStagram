@@ -1,4 +1,5 @@
 import com.android.tools.smali.dexlib2.DexFileFactory;
+import com.android.tools.smali.dexlib2.Opcode;
 import com.android.tools.smali.dexlib2.Opcodes;
 import com.android.tools.smali.dexlib2.iface.ClassDef;
 import com.android.tools.smali.dexlib2.iface.DexFile;
@@ -6,10 +7,18 @@ import com.android.tools.smali.dexlib2.iface.Field;
 import com.android.tools.smali.dexlib2.iface.Method;
 import com.android.tools.smali.dexlib2.iface.MethodImplementation;
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction;
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference;
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
 import com.android.tools.smali.dexlib2.iface.reference.Reference;
+import com.android.tools.smali.dexlib2.iface.reference.StringReference;
+import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef;
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod;
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation;
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction21c;
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction31c;
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringReference;
 import com.android.tools.smali.dexlib2.writer.io.FileDataStore;
 import com.android.tools.smali.dexlib2.writer.pool.DexPool;
 
@@ -25,18 +34,25 @@ import java.util.TreeSet;
  * files with a newer build of the extension.
  *
  * Usage: java -cp <dexlib2+guava> SwapExtension.java <dex-dir> <extension.dex> <package-prefix>
+ *        [<old-app-package> <new-app-package>]
  *
  * Every class of the package is removed from the classes*.dex files in
  * dex-dir (rewritten in place), and the new extension dex is added after them
  * as the next classesN.dex. Before writing anything, every method and field of
  * the package that the app's own (patched) code calls is checked to exist in
  * the new build: a missing one would crash the app at runtime.
+ *
+ * With the last two arguments, the old application package name is replaced in
+ * every string constant of the app (package checks, provider authorities).
  */
 public class SwapExtension {
     public static void main(String[] args) throws Exception {
         File dir = new File(args[0]);
         DexFile extension = DexFileFactory.loadDexFile(new File(args[1]), Opcodes.getDefault());
         String prefix = "L" + args[2].replace('.', '/') + "/";
+
+        String oldPackage = args.length > 4 ? args[3] : null;
+        String newPackage = args.length > 4 ? args[4] : null;
 
         Set<String> provided = new HashSet<>();
         for (ClassDef c : extension.getClasses()) {
@@ -94,12 +110,13 @@ public class SwapExtension {
             DexFile dex = loaded.get(i);
             boolean touched = false;
             for (ClassDef c : dex.getClasses()) {
-                if (c.getType().startsWith(prefix)) { touched = true; break; }
+                if (c.getType().startsWith(prefix) || usesString(c, oldPackage)) { touched = true; break; }
             }
             if (!touched) continue;
             DexPool pool = new DexPool(dex.getOpcodes());
             for (ClassDef c : dex.getClasses()) {
-                if (!c.getType().startsWith(prefix)) pool.internClass(c);
+                if (c.getType().startsWith(prefix)) continue;
+                pool.internClass(usesString(c, oldPackage) ? replaceString(c, oldPackage, newPackage) : c);
             }
             pool.writeTo(new FileDataStore(dexes.get(i)));
             System.out.println("rewrote " + dexes.get(i).getName());
@@ -111,6 +128,49 @@ public class SwapExtension {
         pool.writeTo(new FileDataStore(added));
         System.out.println("removed " + removed + " old classes, added "
                 + extension.getClasses().size() + " in " + added.getName());
+    }
+
+    private static String string(Instruction insn) {
+        if (insn.getOpcode() != Opcode.CONST_STRING && insn.getOpcode() != Opcode.CONST_STRING_JUMBO) return "";
+        return ((StringReference) ((ReferenceInstruction) insn).getReference()).getString();
+    }
+
+    private static boolean usesString(ClassDef c, String text) {
+        if (text == null) return false;
+        for (Method m : c.getMethods()) {
+            if (m.getImplementation() == null) continue;
+            for (Instruction insn : m.getImplementation().getInstructions()) {
+                if (string(insn).contains(text)) return true;
+            }
+        }
+        return false;
+    }
+
+    /** The class with oldText replaced in its string constants. Instruction sizes stay the same. */
+    private static ClassDef replaceString(ClassDef c, String oldText, String newText) {
+        List<Method> methods = new ArrayList<>();
+        for (Method m : c.getMethods()) {
+            MethodImplementation impl = m.getImplementation();
+            if (impl == null) { methods.add(m); continue; }
+            List<Instruction> code = new ArrayList<>();
+            for (Instruction insn : impl.getInstructions()) {
+                String s = string(insn);
+                if (s.contains(oldText)) {
+                    int register = ((OneRegisterInstruction) insn).getRegisterA();
+                    ImmutableStringReference ref = new ImmutableStringReference(s.replace(oldText, newText));
+                    insn = insn.getOpcode() == Opcode.CONST_STRING
+                            ? new ImmutableInstruction21c(insn.getOpcode(), register, ref)
+                            : new ImmutableInstruction31c(insn.getOpcode(), register, ref);
+                }
+                code.add(insn);
+            }
+            methods.add(new ImmutableMethod(m.getDefiningClass(), m.getName(), m.getParameters(), m.getReturnType(),
+                    m.getAccessFlags(), m.getAnnotations(), m.getHiddenApiRestrictions(),
+                    new ImmutableMethodImplementation(impl.getRegisterCount(), code, impl.getTryBlocks(),
+                            impl.getDebugItems())));
+        }
+        return new ImmutableClassDef(c.getType(), c.getAccessFlags(), c.getSuperclass(), c.getInterfaces(),
+                c.getSourceFile(), c.getAnnotations(), c.getFields(), methods);
     }
 
     private static String key(MethodReference m) {

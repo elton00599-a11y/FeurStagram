@@ -1,6 +1,7 @@
 """Give a built APK a new launcher icon and app name without recompiling resources.
 
 Usage: python3 rebrand_apk.py <aapt2> <android.jar> <in.apk> <icon-dir> <app-name> <out.apk>
+                             [<old-package> <new-package>]
 
 Instagram's resources do not survive a decode/rebuild round trip, so the APK is
 edited in place:
@@ -17,6 +18,9 @@ edited in place:
     <application> and on every launcher entry, and "Instagram" is replaced as a
     whole word in every string of resources.arsc (Settings > Accounts, widgets,
     share targets, permission texts).
+  * Package: with the last two arguments, the package name is replaced in the
+    manifest and resource table. The dex files need the same change:
+    see extension/SwapExtension.java.
 The old signature is dropped: the APK must be aligned and signed afterwards.
 """
 import io
@@ -215,6 +219,26 @@ def relabel_manifest(data: bytes, label: str) -> bytes:
         pos += csize
     struct.pack_into("<I", out, 4, len(out))
     return bytes(out)
+
+
+def rename_package(data: bytes, old: str, new: str) -> bytes:
+    """Replaces the package name, also as a prefix of authorities and permissions."""
+    pool_at = struct.unpack_from("<H", data, 2)[0]
+    pool = StringPool(data, pool_at)
+    count = sum(old in s for s in pool.strings)
+    pool.strings = [s.replace(old, new) for s in pool.strings]
+    out = bytearray(data[:pool_at]) + pool.build() + data[pool_at + pool.size:]
+    struct.pack_into("<I", out, 4, len(out))
+    print(f"renamed the package in {count} manifest string(s)")
+    return bytes(out)
+
+
+def rename_table_package(data: bytes, old: str, new: str) -> bytes:
+    """Renames the package in resources.arsc: a fixed field of 128 UTF-16 units."""
+    old_field, new_field = (n.encode("utf-16-le").ljust(256, b"\0") for n in (old, new))
+    if data.count(old_field) != 1:
+        sys.exit(f"resources.arsc does not hold exactly one package {old}")
+    return data.replace(old_field, new_field)
 
 
 def set_label(chunk, hsize, res_ids, value_index, label_name_index, ns_index, add):
@@ -421,6 +445,7 @@ def encode(img, path: str) -> bytes:
 
 def main():
     aapt2, android_jar, in_apk, icon_dir, app_name, out_apk = sys.argv[1:7]
+    packages = sys.argv[7:9]
     icons = {
         "monochrome_xml": compiled_vector(aapt2, android_jar, monochrome_vector(icon_dir)),
         "legacy": Image.open(f"{icon_dir}/source.png").convert("RGBA"),
@@ -447,9 +472,13 @@ def main():
                 if name == "AndroidManifest.xml":
                     data = relabel_manifest(data, app_name)
                     print(f"labelled {name} \"{app_name}\"")
+                    if packages:
+                        data = rename_package(data, *packages)
                 elif name == "resources.arsc":
                     data, count = rename_strings(data, OLD_NAME, app_name)
                     print(f"renamed {count} \"{OLD_NAME}\" string(s) in {name}")
+                    if packages:
+                        data = rename_table_package(data, *packages)
                 elif name in logos:
                     data = encode(logos[name], name)
                     print(f"replaced {name} (logo)")

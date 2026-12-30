@@ -8,15 +8,17 @@ name: Build Just a Game APK
 # on a phone.
 #
 # Two APKs are published:
-#   just-a-game-clone.apk  own package name: installs next to Instagram,
-#                                 and launcher themes that swap icons by package
-#                                 name (MIUI/HyperOS, One UI, EMUI...) leave it alone
-#   just-a-game.apk        replaces Instagram (package com.instagram.android)
+#   just-a-game.apk                     own package name: installs next to Instagram,
+#                                       and themes that swap icons by package name
+#                                       (MIUI/HyperOS, One UI, EMUI...) leave it alone
+#   just-a-game-replaces-instagram.apk  package com.instagram.android
 on:
   workflow_dispatch:
 
 env:
   APP_NAME: Just a Game
+  CLONE_PACKAGE: com.instagram.android.feurstagram  # of the upstream clone APK
+  APP_PACKAGE: com.justagame.app
 
 permissions:
   contents: write
@@ -48,16 +50,15 @@ jobs:
           JAR=$(ls -d "$ANDROID_HOME"/platforms/android-*/android.jar | sort -V | tail -1)
           echo "BT=$BT" >> "$GITHUB_ENV"
           [ -f official.apk ] && python3 .github/rebrand_apk.py "$BT/aapt2" "$JAR" official.apk .github/icon "$APP_NAME" unsigned.apk
-          [ -f official-clone.apk ] && python3 .github/rebrand_apk.py "$BT/aapt2" "$JAR" official-clone.apk .github/icon "$APP_NAME" unsigned-clone.apk
+          [ -f official-clone.apk ] && python3 .github/rebrand_apk.py "$BT/aapt2" "$JAR" official-clone.apk .github/icon "$APP_NAME" unsigned-clone.apk "$CLONE_PACKAGE" "$APP_PACKAGE"
           true
 
       - name: Add the PIN lock and the renamed in-app screens
         run: |
           JAR=$(ls -d "$ANDROID_HOME"/platforms/android-*/android.jar | sort -V | tail -1)
-          for APK in unsigned.apk unsigned-clone.apk; do
-            [ -f "$APK" ] || continue
-            .github/extension/swap_extension.sh "$APK" "$BT" "$JAR" "work-${APK%.apk}"
-          done
+          SWAP=.github/extension/swap_extension.sh
+          [ ! -f unsigned.apk ] || $SWAP unsigned.apk "$BT" "$JAR" work-unsigned
+          [ ! -f unsigned-clone.apk ] || $SWAP unsigned-clone.apk "$BT" "$JAR" work-unsigned-clone "$CLONE_PACKAGE" "$APP_PACKAGE"
 
       - name: Align and sign
         run: |
@@ -69,7 +70,7 @@ jobs:
             keytool -genkeypair -keystore release.jks -storepass "$PASS" -keypass "$PASS" \
               -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Just a Game"
           fi
-          for pair in "unsigned.apk:just-a-game.apk" "unsigned-clone.apk:just-a-game-clone.apk"; do
+          for pair in "unsigned.apk:just-a-game-replaces-instagram.apk" "unsigned-clone.apk:just-a-game.apk"; do
             IN=${pair%%:*}; OUT=${pair##*:}
             [ -f "$IN" ] || continue
             "$BT/zipalign" -f -p 4 "$IN" aligned.apk
@@ -93,4 +94,4 @@ jobs:
           gh release create "just-a-game-${TAG}-${GITHUB_RUN_NUMBER}" just-a-game*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --title "$APP_NAME ${TAG}" \
-            --notes "Upstream ${TAG} with the $APP_NAME icon, name and PIN screen. Install just-a-game-clone.apk: it keeps its own icon on every launcher and installs next to Instagram."
+            --notes "Upstream ${TAG} with the $APP_NAME icon, name and PIN screen. Install just-a-game.apk: it has its own package name, so it keeps its icon on every launcher and installs next to Instagram."

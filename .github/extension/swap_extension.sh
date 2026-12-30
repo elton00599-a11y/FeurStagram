@@ -2,7 +2,8 @@
 # Put this repository's extension (PIN lock, decoy forum, renamed UI) into an
 # already patched APK, replacing the extension classes compiled into it.
 #
-# Usage: swap_extension.sh <apk> <build-tools-dir> <android.jar> <work-dir>
+# Usage: swap_extension.sh <apk> <build-tools-dir> <android.jar> <work-dir> [<old-package> <new-package>]
+# With the last two, the package name is also replaced in the app's string constants.
 # The APK is updated in place; it must be aligned and signed afterwards.
 set -euo pipefail
 
@@ -31,7 +32,7 @@ javac -nowarn -source 11 -target 11 -cp "$JAR" -d "$WORK/classes" $(find "$SRC" 
 BEFORE=$(ls "$WORK/dex" | sort)
 for f in $BEFORE; do md5sum "$WORK/dex/$f"; done > "$WORK/before.md5"
 java -Xmx6g -cp "$JARS/*" "$ROOT/.github/extension/SwapExtension.java" \
-    "$WORK/dex" "$WORK/extdex/classes.dex" com.feurstagram.extension
+    "$WORK/dex" "$WORK/extdex/classes.dex" com.feurstagram.extension "${@:5:2}"
 CHANGED=()
 for f in $(ls "$WORK/dex"); do
     if ! grep -q "$(md5sum "$WORK/dex/$f" | cut -d' ' -f1)" "$WORK/before.md5"; then CHANGED+=("$f"); fi

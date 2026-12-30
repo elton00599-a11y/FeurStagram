@@ -258,7 +258,7 @@ public final class UpdateChecker implements Runnable {
     /** True when this is the side-by-side clone package (asset name ends in -clone.apk). */
     private boolean isCloneBuild() {
         String pkg = context.getPackageName();
-        return pkg != null && pkg.endsWith(".feurstagram");
+        return pkg != null && !pkg.equals("com.instagram.android");
     }
 
     /** Everything the prompt and the download need about the release on offer. */
@@ -1132,6 +1132,8 @@ public final class UpdateChecker implements Runnable {
             try {
                 PackageInstaller.SessionParams params =
                         new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                // Refuse an APK of another package: it would install as a second app.
+                params.setAppPackageName(app.getPackageName());
                 int sessionId = installer.createSession(params);
                 session = installer.openSession(sessionId);
 
