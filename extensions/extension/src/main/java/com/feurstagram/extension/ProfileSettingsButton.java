@@ -4,11 +4,8 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
-import android.graphics.ColorFilter;
 import android.graphics.Paint;
-import android.graphics.PixelFormat;
-import android.graphics.Rect;
-import android.graphics.RectF;
+import android.graphics.Path;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Handler;
@@ -24,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A Feurstagram icon in the header of the signed-in user's own profile, just
+ * The app icon in the header of the signed-in user's own profile, just
  * before the menu button: a tap opens the settings, and a red dot on it says an
  * update is waiting.
  *
@@ -164,28 +161,31 @@ public final class ProfileSettingsButton {
         return inner > 0 ? Math.min(glyph.getIntrinsicHeight(), inner) : glyph.getIntrinsicHeight();
     }
 
-    /** The button itself: the logo centred in its slot, and the update dot. */
+    /** The button itself: the app icon centred in its slot, and the update dot. */
     static final class ButtonView extends View {
-        private final Logo logo;
+        private final Drawable icon;
         private final int iconSize;
         private final Paint badgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path clip = new Path();
         private boolean badge;
 
         ButtonView(Context context, int color, int iconSize) {
             super(context);
             this.iconSize = iconSize;
-            logo = new Logo(color);
+            // The launcher icon is a full-colour photo, so it is drawn as is
+            // rather than tinted like Instagram's line glyphs (color is unused).
+            icon = Brand.appIcon(context);
             badgePaint.setColor(BADGE_RED);
             setClickable(true);
             setFocusable(true);
-            setContentDescription("FeurStagram settings");
+            setContentDescription(Brand.NAME + " settings");
             setBackground(new RippleDrawable(ColorStateList.valueOf(0x33808080), null, null));
         }
 
         void setBadge(boolean show) {
             if (badge == show) return;
             badge = show;
-            setContentDescription(show ? "FeurStagram settings, update available" : "FeurStagram settings");
+            setContentDescription(show ? Brand.NAME + " settings, update available" : Brand.NAME + " settings");
             invalidate();
         }
 
@@ -194,52 +194,19 @@ public final class ProfileSettingsButton {
             super.onDraw(canvas);
             int left = (getWidth() - iconSize) / 2;
             int top = (getHeight() - iconSize) / 2;
-            logo.setBounds(left, top, left + iconSize, top + iconSize);
-            logo.draw(canvas);
+            // Round, like the profile pictures next to it.
+            clip.reset();
+            clip.addCircle(left + iconSize / 2f, top + iconSize / 2f, iconSize / 2f, Path.Direction.CW);
+            canvas.save();
+            canvas.clipPath(clip);
+            icon.setBounds(left, top, left + iconSize, top + iconSize);
+            icon.draw(canvas);
+            canvas.restore();
             if (badge) {
                 // Where Instagram puts its own dots: over the icon's top-right corner.
                 float radius = iconSize * 0.15f;
                 canvas.drawCircle(left + iconSize - radius * 0.5f, top + radius * 0.5f, radius, badgePaint);
             }
         }
-    }
-
-    /**
-     * The Feurstagram mark as a line icon, on Instagram's 24-unit grid with its
-     * 2-unit stroke: a rounded diamond around a ring.
-     */
-    static final class Logo extends Drawable {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF square = new RectF();
-
-        Logo(int color) {
-            paint.setColor(color);
-            paint.setStyle(Paint.Style.STROKE);
-        }
-
-        @Override
-        public void draw(Canvas canvas) {
-            Rect b = getBounds();
-            float unit = Math.min(b.width(), b.height()) / 24f;
-            float cx = b.exactCenterX();
-            float cy = b.exactCenterY();
-            paint.setStrokeWidth(2f * unit);
-
-            float half = 8f * unit;
-            square.set(cx - half, cy - half, cx + half, cy + half);
-            canvas.save();
-            canvas.rotate(45f, cx, cy);
-            canvas.drawRoundRect(square, 5f * unit, 5f * unit, paint);
-            canvas.restore();
-
-            canvas.drawCircle(cx, cy, 3.6f * unit, paint);
-        }
-
-        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
-        @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); }
-        @Override public void setTint(int color) { paint.setColor(color); }
-        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-        @Override public int getIntrinsicWidth() { return 24; }
-        @Override public int getIntrinsicHeight() { return 24; }
     }
 }

@@ -126,9 +126,9 @@ public final class Block {
         if (DebugBridge.isNetworkTraceEnabled()) {
             Log.i("FeurNet", (telemetry || storySeen || comments ? "cancel " : "request ") + uri.getHost() + " " + path);
         }
-        if (comments) throw new IOException("Comments blocked by Feurstagram");
-        if (telemetry) throw new IOException("Telemetry blocked by Feurstagram");
-        if (storySeen) throw new IOException("Story view hidden by Feurstagram");
+        if (comments) throw new IOException("Comments blocked by Just a Game");
+        if (telemetry) throw new IOException("Telemetry blocked by Just a Game");
+        if (storySeen) throw new IOException("Story view hidden by Just a Game");
         if (isOpenedReel(uri)) openedReelStarted(uri);
     }
 
@@ -203,7 +203,8 @@ public final class Block {
                 || (Config.isReelsBlocked() && (path.contains("/clips/home/")
                     || path.contains("/clips/discover") || path.contains("/clips/get_blend_medias/")))
                 || (Config.isSuggestedBlocked() && containsAny(path, SUGGESTED))
-                || (Config.isAdsBlocked() && containsAny(path, ADS));
+                || (Config.isAdsBlocked() && containsAny(path, ADS))
+                || (Config.isCommentsBlocked() && Comments.isCommentStream(path));
     }
 
     /**

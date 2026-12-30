@@ -1,10 +1,24 @@
-name: Build APK with custom icon
+name: Build Just a Game APK
 
-# Run from the Actions tab: takes the latest official Feurstagram release,
-# swaps in the icon from .github/icon/source.png, signs it and publishes it as
-# a release of this repository, ready to download on a phone.
+# Run from the Actions tab: takes the latest official upstream release, swaps
+# in the icon from .github/icon/ (launcher, round, adaptive and themed layers),
+# renames the app to "Just a Game", puts this repository's extension in
+# (PIN screen: 1414 opens the app, 0000 a decoy forum; renamed in-app screens),
+# signs it and publishes it as a release of this repository, ready to download
+# on a phone.
+#
+# Two APKs are published:
+#   just-a-game.apk                     own package name: installs next to Instagram,
+#                                       and themes that swap icons by package name
+#                                       (MIUI/HyperOS, One UI, EMUI...) leave it alone
+#   just-a-game-replaces-instagram.apk  package com.instagram.android
 on:
   workflow_dispatch:
+
+env:
+  APP_NAME: Just a Game
+  CLONE_PACKAGE: com.instagram.android.feurstagram  # of the upstream clone APK
+  APP_PACKAGE: com.justagame.app
 
 permissions:
   contents: write
@@ -23,39 +37,61 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           gh release download "$TAG" --repo jean-voila/FeurStagram --pattern '*.apk' --dir official
           ls -la official
-          # A release can ship several APKs (e.g. a clone build): prefer one
-          # without "clone" in its name, else the largest.
-          APK=$(ls -S official/*.apk | grep -vi clone | head -1)
-          [ -n "$APK" ] || APK=$(ls -S official/*.apk | head -1)
-          echo "Using $APK"
-          cp "$APK" official.apk
+          MAIN=$(ls -S official/*.apk | grep -vi clone | head -1)
+          CLONE=$(ls -S official/*.apk | grep -i clone | head -1)
+          [ -n "$MAIN" ] && cp "$MAIN" official.apk && echo "Main: $MAIN"
+          [ -n "$CLONE" ] && cp "$CLONE" official-clone.apk && echo "Clone: $CLONE"
+          [ -f official.apk ] || [ -f official-clone.apk ] || { echo "::error::No APK in $TAG"; exit 1; }
 
-      - name: Swap the icon images
+      - name: Swap the icon and the app name
         run: |
           pip install --quiet pillow
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          JAR=$(ls -d "$ANDROID_HOME"/platforms/android-*/android.jar | sort -V | tail -1)
           echo "BT=$BT" >> "$GITHUB_ENV"
-          "$BT/aapt2" dump resources official.apk > resources.txt
-          python3 .github/swap_icon.py official.apk resources.txt .github/icon/source.png unsigned.apk
+          [ -f official.apk ] && python3 .github/rebrand_apk.py "$BT/aapt2" "$JAR" official.apk .github/icon "$APP_NAME" unsigned.apk
+          [ -f official-clone.apk ] && python3 .github/rebrand_apk.py "$BT/aapt2" "$JAR" official-clone.apk .github/icon "$APP_NAME" unsigned-clone.apk "$CLONE_PACKAGE" "$APP_PACKAGE"
+          true
+
+      - name: Add the PIN lock and the renamed in-app screens
+        run: |
+          JAR=$(ls -d "$ANDROID_HOME"/platforms/android-*/android.jar | sort -V | tail -1)
+          SWAP=.github/extension/swap_extension.sh
+          [ ! -f unsigned.apk ] || $SWAP unsigned.apk "$BT" "$JAR" work-unsigned
+          [ ! -f unsigned-clone.apk ] || $SWAP unsigned-clone.apk "$BT" "$JAR" work-unsigned-clone "$CLONE_PACKAGE" "$APP_PACKAGE"
 
       - name: Align and sign
         run: |
-          "$BT/zipalign" -f -p 4 unsigned.apk aligned.apk
           if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
             echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.jks
             PASS="${{ secrets.KEYSTORE_PASSWORD }}"
           else
             PASS=feurstagram
             keytool -genkeypair -keystore release.jks -storepass "$PASS" -keypass "$PASS" \
-              -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Feurstagram"
+              -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Just a Game"
           fi
-          "$BT/apksigner" sign --ks release.jks --ks-pass "pass:$PASS" --out feurstagram-custom-icon.apk aligned.apk
-          "$BT/apksigner" verify feurstagram-custom-icon.apk
-          "$BT/aapt2" dump badging feurstagram-custom-icon.apk | grep -E "^package:|application:"
+          for pair in "unsigned.apk:just-a-game-replaces-instagram.apk" "unsigned-clone.apk:just-a-game.apk"; do
+            IN=${pair%%:*}; OUT=${pair##*:}
+            [ -f "$IN" ] || continue
+            "$BT/zipalign" -f -p 4 "$IN" aligned.apk
+            "$BT/apksigner" sign --ks release.jks --ks-pass "pass:$PASS" --out "$OUT" aligned.apk
+            "$BT/apksigner" verify "$OUT"
+          done
+
+      - name: Check the name and icon
+        run: |
+          for APK in just-a-game*.apk; do
+            echo "== $APK"
+            "$BT/aapt2" dump badging "$APK" | tee badging.txt | grep -E "^package:|application:|launchable-activity:"
+            # Every label Android can show must be the new name, in every language.
+            if grep -E "^(application-label[^:]*|launchable-activity:.*label)" badging.txt | grep -v "$APP_NAME"; then
+              echo "::error::A label in $APK is not \"$APP_NAME\""; exit 1
+            fi
+          done
 
       - name: Publish release
         run: |
-          gh release create "custom-icon-${TAG}-${GITHUB_RUN_NUMBER}" feurstagram-custom-icon.apk \
+          gh release create "just-a-game-${TAG}-${GITHUB_RUN_NUMBER}" just-a-game*.apk \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Feurstagram ${TAG} (custom icon)" \
-            --notes "Official ${TAG} with the custom launcher icon."
+            --title "$APP_NAME ${TAG}" \
+            --notes "Upstream ${TAG} with the $APP_NAME icon, name and PIN screen. Install just-a-game.apk: it has its own package name, so it keeps its icon on every launcher and installs next to Instagram."

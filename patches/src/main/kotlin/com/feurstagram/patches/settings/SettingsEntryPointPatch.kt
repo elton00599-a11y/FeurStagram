@@ -45,7 +45,7 @@ internal object TabBarBinderFingerprint : Fingerprint(
 @Suppress("unused")
 val settingsEntryPointPatch = bytecodePatch(
     name = "Settings entry point",
-    description = "Opens the Feurstagram settings on a long-press of the Home tab, " +
+    description = "Opens the Just a Game settings on a long-press of the Home tab, " +
         "and installs the surface hiders and update check.",
     default = true,
 ) {
@@ -55,6 +55,8 @@ val settingsEntryPointPatch = bytecodePatch(
 
     // The card presenting Quoicouview mode, shown from this entry point, needs its screenshot.
     dependsOn(quoicouviewAssetsPatch)
+    // Its page and card titles are set in the brand typeface.
+    dependsOn(settingsFontPatch)
 
     execute {
         TabBarBinderFingerprint.method.apply {
