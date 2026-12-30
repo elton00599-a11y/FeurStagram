@@ -9,7 +9,7 @@ import com.feurstagram.patches.shared.Constants.COMPATIBILITY_INSTAGRAM
 import org.w3c.dom.Element
 
 /** The name shown under the launcher icon and everywhere Android lists the app. */
-const val APP_NAME = "Background Changer"
+const val APP_NAME = "Just a Game"
 
 // Android reads the app's name from the manifest: the <application> label
 // (Settings > Apps, recents, notification headers, permission and battery
@@ -55,7 +55,10 @@ val appNamePatch = resourcePatch(
 
         // Other system screens (Settings > Accounts, widgets, the sync and
         // sharing labels) read Instagram's own "Instagram" string resources.
-        // Rename every string that is exactly the app's name, in every language.
+        // Replace the name wherever it is a whole word ("Instagram Camera",
+        // "Allow Instagram to access..."), in every language: also with a Slavic
+        // or Finnic case ending, and glued to non-Latin script.
+        val oldName = Regex("(?<![A-Za-z0-9_])Instagram(?:u|i|in|owi)?(?![A-Za-z0-9_])")
         get("res").listFiles()
             ?.filter { it.isDirectory && it.name.startsWith("values") }
             ?.map { "res/${it.name}/strings.xml" }
@@ -63,8 +66,8 @@ val appNamePatch = resourcePatch(
             ?.forEach { path ->
                 document(path).use { document ->
                     document.documentElement.forEachChildElement {
-                        if (it.nodeName == "string" && it.textContent == "Instagram") {
-                            it.textContent = name
+                        if (it.nodeName == "string" && oldName.containsMatchIn(it.textContent)) {
+                            it.textContent = oldName.replace(it.textContent, Regex.escapeReplacement(name))
                         }
                     }
                 }

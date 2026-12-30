@@ -797,7 +797,7 @@ public final class UpdateChecker implements Runnable {
         private void showProgressPage() {
             try {
                 Settings.Page page = Settings.newPage(context);
-                Settings.addPageTitle(page, "Updating Background Changer",
+                Settings.addPageTitle(page, "Updating Just a Game",
                         Brand.NAME + " " + release.tag);
 
                 LinearLayout block = new LinearLayout(context);
@@ -913,7 +913,7 @@ public final class UpdateChecker implements Runnable {
                 Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                         ? new Notification.Builder(app, CHANNEL_ID)
                         : new Notification.Builder(app);
-                builder.setContentTitle("Updating Background Changer")
+                builder.setContentTitle("Updating Just a Game")
                         .setContentText(text)
                         .setSmallIcon(Brand.notificationIcon(app))
                         .setOngoing(true)

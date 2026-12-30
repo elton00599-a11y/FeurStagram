@@ -15,6 +15,7 @@ import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21c
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringReference
+import com.feurstagram.patches.branding.APP_NAME
 import com.feurstagram.patches.shared.Constants.COMPATIBILITY_INSTAGRAM
 import org.w3c.dom.Element
 
@@ -41,7 +42,7 @@ val clonePatch = resourcePatch(
 
     val appName by stringOption(
         key = "appName",
-        default = "Background Changer",
+        default = APP_NAME,
         title = "App name",
         description = "A new app name (label). Entering \"Instagram\" skips changing the label.",
         required = true,

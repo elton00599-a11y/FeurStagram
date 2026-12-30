@@ -126,9 +126,9 @@ public final class Block {
         if (DebugBridge.isNetworkTraceEnabled()) {
             Log.i("FeurNet", (telemetry || storySeen || comments ? "cancel " : "request ") + uri.getHost() + " " + path);
         }
-        if (comments) throw new IOException("Comments blocked by Background Changer");
-        if (telemetry) throw new IOException("Telemetry blocked by Background Changer");
-        if (storySeen) throw new IOException("Story view hidden by Background Changer");
+        if (comments) throw new IOException("Comments blocked by Just a Game");
+        if (telemetry) throw new IOException("Telemetry blocked by Just a Game");
+        if (storySeen) throw new IOException("Story view hidden by Just a Game");
         if (isOpenedReel(uri)) openedReelStarted(uri);
     }
 

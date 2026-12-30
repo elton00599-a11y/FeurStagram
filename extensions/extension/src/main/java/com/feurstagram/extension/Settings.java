@@ -720,7 +720,7 @@ public final class Settings {
                         Settings::buildDisplay));
         addSectionRow(context, app, "download", "Updates",
                 Config.isAutoUpdateEnabled() ? "Automatic check on" : "Automatic check off",
-                () -> pages.open("Updates", "Keep Background Changer current.", Settings::buildUpdates));
+                () -> pages.open("Updates", "Keep Just a Game current.", Settings::buildUpdates));
         addSectionRow(context, app, "heart", "Support", "Help keep the project going",
                 () -> pages.open("Support", Brand.NAME + " is free and open source.", Settings::buildSupport));
         sealGroup(context, app);
@@ -1389,7 +1389,7 @@ public final class Settings {
             return "Messages become the main page, with stories on top. Home is turned off.";
         }
         if (key.equals("nav_show_home")) {
-            return "Show this icon in the navigation bar. These settings open from the Background Changer icon at the top of your profile, or by long-pressing the first icon.";
+            return "Show this icon in the navigation bar. These settings open from the Just a Game icon at the top of your profile, or by long-pressing the first icon.";
         }
         if (key.startsWith("nav_show_")) return "Show this icon in the navigation bar.";
         return "Hide this surface in Instagram.";

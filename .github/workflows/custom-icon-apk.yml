@@ -1,22 +1,22 @@
-name: Build Background Changer APK
+name: Build Just a Game APK
 
 # Run from the Actions tab: takes the latest official upstream release, swaps
 # in the icon from .github/icon/ (launcher, round, adaptive and themed layers),
-# renames the app to "Background Changer", puts this repository's extension in
+# renames the app to "Just a Game", puts this repository's extension in
 # (PIN screen: 1414 opens the app, 0000 a decoy forum; renamed in-app screens),
 # signs it and publishes it as a release of this repository, ready to download
 # on a phone.
 #
 # Two APKs are published:
-#   background-changer-clone.apk  own package name: installs next to Instagram,
+#   just-a-game-clone.apk  own package name: installs next to Instagram,
 #                                 and launcher themes that swap icons by package
 #                                 name (MIUI/HyperOS, One UI, EMUI...) leave it alone
-#   background-changer.apk        replaces Instagram (package com.instagram.android)
+#   just-a-game.apk        replaces Instagram (package com.instagram.android)
 on:
   workflow_dispatch:
 
 env:
-  APP_NAME: Background Changer
+  APP_NAME: Just a Game
 
 permissions:
   contents: write
@@ -67,9 +67,9 @@ jobs:
           else
             PASS=feurstagram
             keytool -genkeypair -keystore release.jks -storepass "$PASS" -keypass "$PASS" \
-              -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Background Changer"
+              -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Just a Game"
           fi
-          for pair in "unsigned.apk:background-changer.apk" "unsigned-clone.apk:background-changer-clone.apk"; do
+          for pair in "unsigned.apk:just-a-game.apk" "unsigned-clone.apk:just-a-game-clone.apk"; do
             IN=${pair%%:*}; OUT=${pair##*:}
             [ -f "$IN" ] || continue
             "$BT/zipalign" -f -p 4 "$IN" aligned.apk
@@ -79,7 +79,7 @@ jobs:
 
       - name: Check the name and icon
         run: |
-          for APK in background-changer*.apk; do
+          for APK in just-a-game*.apk; do
             echo "== $APK"
             "$BT/aapt2" dump badging "$APK" | tee badging.txt | grep -E "^package:|application:|launchable-activity:"
             # Every label Android can show must be the new name, in every language.
@@ -90,7 +90,7 @@ jobs:
 
       - name: Publish release
         run: |
-          gh release create "background-changer-${TAG}-${GITHUB_RUN_NUMBER}" background-changer*.apk \
+          gh release create "just-a-game-${TAG}-${GITHUB_RUN_NUMBER}" just-a-game*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --title "$APP_NAME ${TAG}" \
-            --notes "Upstream ${TAG} with the $APP_NAME icon, name and PIN screen. Install background-changer-clone.apk: it keeps its own icon on every launcher and installs next to Instagram."
+            --notes "Upstream ${TAG} with the $APP_NAME icon, name and PIN screen. Install just-a-game-clone.apk: it keeps its own icon on every launcher and installs next to Instagram."

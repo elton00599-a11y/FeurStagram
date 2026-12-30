@@ -15,9 +15,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * The screen the decoy PIN opens: a small, made-up wallpaper community forum
- * that fits the "Background Changer" name. Everything is local and static; no
- * screen leads into the real app.
+ * The screen the decoy PIN opens: a small, made-up wallpaper community forum.
+ * Everything is local and static; no screen leads into the real app.
  */
 final class DecoyForum extends FrameLayout {
 

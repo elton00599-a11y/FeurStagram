@@ -7,14 +7,16 @@ edited in place:
   * Icons: the manifest's android:icon / android:roundIcon are resolved with
     aapt2 down to their image files (through adaptive-icon and inset XMLs), and
     each image is redrawn at its own size and format: legacy and round icons and
-    adaptive foregrounds from the new icon, backgrounds black, and Android 13
+    adaptive foregrounds from the new icon, backgrounds in its backdrop colour, and Android 13
     monochrome layers from the themed silhouette. A monochrome layer that is a
     vector XML (Instagram's is) is swapped for a compiled vector of the new
     icon's outline, built with aapt2.
+  * Logos: Instagram's own status bar, splash and header logos are replaced by
+    the images of the same resource name in the Custom icon patch's brand/ folder.
   * Name: the binary AndroidManifest.xml gets a literal android:label on
-    <application> and on every launcher entry, and every string resource that is
-    exactly "Instagram" in resources.arsc is renamed (Settings > Accounts,
-    widgets, share targets).
+    <application> and on every launcher entry, and "Instagram" is replaced as a
+    whole word in every string of resources.arsc (Settings > Accounts, widgets,
+    share targets, permission texts).
 The old signature is dropped: the APK must be aligned and signed afterwards.
 """
 import io
@@ -23,10 +25,13 @@ import struct
 import subprocess
 import sys
 import zipfile
+from pathlib import Path
 
 from PIL import Image
 
 OLD_NAME = "Instagram"
+
+BRAND_DIR = Path(__file__).resolve().parent.parent / "patches/src/main/resources/feurstagram/icon/brand"
 
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
 ATTR_LABEL = 0x01010001
@@ -280,9 +285,13 @@ def rename_strings(data: bytes, old: str, new: str):
     assert ctype == RES_TABLE, "not a resource table"
     pool = StringPool(data, hsize)
     count = 0
+    # Also with a Slavic or Finnic case ending, and glued to non-Latin script.
+    word = re.compile(rf"(?<![A-Za-z0-9_]){re.escape(old)}(?:u|i|in|owi)?(?![A-Za-z0-9_])")
     for i, s in enumerate(pool.strings):
-        if s == old:
-            pool.strings[i] = new
+        # Styled strings come first in the pool; their spans index into the text.
+        if i >= len(pool.style_offsets) and word.search(s):
+            pool.strings[i] = word.sub(lambda _: new, s)
+            print(f"  {s!r} -> {pool.strings[i]!r}")
             count += 1
     if not count:
         return data, 0
@@ -294,19 +303,35 @@ def rename_strings(data: bytes, old: str, new: str):
 # --- icons -----------------------------------------------------------------------
 
 def resource_files(aapt2: str, apk: str):
-    """Resource id -> list of file paths, from `aapt2 dump resources`."""
+    """From `aapt2 dump resources`: resource id -> list of file paths, and
+    "<type>-<config>/<name>" (e.g. drawable-xxhdpi/ig_logo) -> file path."""
     dump = subprocess.run([aapt2, "dump", "resources", apk], capture_output=True, text=True,
                           errors="replace", check=True).stdout
-    files, current = {}, None
+    files, names, current = {}, {}, None
     for line in dump.splitlines():
         m = re.match(r"\s*resource (0x[0-9a-f]+) (\S+)", line)
         if m:
-            current = int(m.group(1), 16)
+            current, (kind, _, name) = int(m.group(1), 16), m.group(2).partition("/")
             continue
-        f = re.search(r"\(file\) (\S+)", line)
+        f = re.search(r"\((\S*)\) \(file\) (\S+)", line)
         if f and current is not None:
-            files.setdefault(current, []).append(f.group(1))
-    return files
+            files.setdefault(current, []).append(f.group(2))
+            names[f"{kind}-{f.group(1)}/{name}"] = f.group(2)
+    return files, names
+
+
+def brand_images(names):
+    """Image path in the APK -> replacement logo."""
+    images = {}
+    for source in sorted(BRAND_DIR.glob("*/*.png")):
+        name = f"{source.parent.name}/{source.stem}"
+        if name in names:
+            images[names[name]] = Image.open(source).convert("RGBA")
+        else:
+            print(f"warning: this APK has no {name}")
+    if not images:
+        sys.exit("None of Instagram's logos was found")
+    return images
 
 
 def icon_targets(apk_zip, files, icon_ids):
@@ -331,13 +356,15 @@ def icon_targets(apk_zip, files, icon_ids):
     return targets
 
 
-# The themed icon layer drawn as a vector: the moon's disc, sized like the
-# moon in the adaptive foreground (58% of the 108dp canvas).
-MONOCHROME_VECTOR = """<vector xmlns:android="http://schemas.android.com/apk/res/android"
+def monochrome_vector(icon_dir: str) -> str:
+    """The themed icon layer: glyph.svg's path across half of the 108dp canvas."""
+    path = re.search(r' d="([^"]+)"', Path(icon_dir, "glyph.svg").read_text()).group(1)
+    return f"""<vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M54,22.7a31.3,31.3 0,1 0,0.001 0z"/>
+    <group android:translateX="27" android:translateY="27" android:scaleX="2.25" android:scaleY="2.25">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="{path}"/>
+    </group>
 </vector>
 """
 
@@ -371,13 +398,17 @@ def render(original: bytes, kind: str, path: str, icons) -> bytes | None:
     old = Image.open(io.BytesIO(original))
     size = old.size
     if kind == "background":
-        img = Image.new("RGB", size, (0, 0, 0))
+        img = Image.new("RGB", size, icons["foreground"].getpixel((0, 0)))
     elif kind == "monochrome":
         img = icons["monochrome"].resize(size, Image.LANCZOS)
     elif kind == "foreground":
         img = icons["foreground"].resize(size, Image.LANCZOS)
     else:
         img = icons["legacy"].resize(size, Image.LANCZOS)
+    return encode(img, path)
+
+
+def encode(img, path: str) -> bytes:
     out = io.BytesIO()
     if path.endswith(".webp"):
         img.save(out, "WEBP", lossless=True)
@@ -391,13 +422,14 @@ def render(original: bytes, kind: str, path: str, icons) -> bytes | None:
 def main():
     aapt2, android_jar, in_apk, icon_dir, app_name, out_apk = sys.argv[1:7]
     icons = {
-        "monochrome_xml": compiled_vector(aapt2, android_jar, MONOCHROME_VECTOR),
-        "legacy": Image.open(f"{icon_dir}/source.png").convert("RGB"),
+        "monochrome_xml": compiled_vector(aapt2, android_jar, monochrome_vector(icon_dir)),
+        "legacy": Image.open(f"{icon_dir}/source.png").convert("RGBA"),
         "foreground": Image.open(f"{icon_dir}/source_foreground.png").convert("RGB"),
         "monochrome": Image.open(f"{icon_dir}/source_monochrome.png").convert("RGBA"),
     }
 
-    files = resource_files(aapt2, in_apk)
+    files, names = resource_files(aapt2, in_apk)
+    logos = brand_images(names)
     with zipfile.ZipFile(in_apk) as zin:
         manifest = zin.read("AndroidManifest.xml")
         targets = icon_targets(zin, files, manifest_icons(manifest))
@@ -418,6 +450,9 @@ def main():
                 elif name == "resources.arsc":
                     data, count = rename_strings(data, OLD_NAME, app_name)
                     print(f"renamed {count} \"{OLD_NAME}\" string(s) in {name}")
+                elif name in logos:
+                    data = encode(logos[name], name)
+                    print(f"replaced {name} (logo)")
                 elif name in targets:
                     new = render(data, targets[name], name, icons)
                     if new is None:

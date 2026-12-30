@@ -10,7 +10,7 @@ import android.graphics.drawable.Drawable;
  */
 final class Brand {
     /** Shown in every screen, toast and notification the extension creates. */
-    static final String NAME = "Background Changer";
+    static final String NAME = "Just a Game";
 
     private static final String ICON = "feurstagram_icon";
     private static final String ORIGINAL_PACKAGE = "com.instagram.android";
@@ -30,9 +30,9 @@ final class Brand {
         return context.getApplicationInfo().loadIcon(context.getPackageManager());
     }
 
-    /** White status bar glyph of the app icon, or the system download arrow if the patch is off. */
+    /** The app's status bar glyph, or the system download arrow if Instagram ever renames it. */
     static int notificationIcon(Context context) {
-        int id = resource(context, ICON + "_notification", "drawable");
+        int id = resource(context, "notification_icon", "drawable");
         return id != 0 ? id : android.R.drawable.stat_sys_download;
     }
 
